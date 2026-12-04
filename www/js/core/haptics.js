@@ -32,7 +32,7 @@ function vib(pattern) {
 export function hapticLight() { vib(18); }
 
 // Medium: special pickups (call sparingly)
-export function hapticMedium() { vib(30); }
+export function hapticMedium() { vib(30); } // kept for future pickups
 
 // Strong: taking a hit
 export function hapticHit() { vib([70, 40, 90]); }

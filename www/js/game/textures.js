@@ -208,19 +208,4 @@ export function duck() {
   return tex;
 }
 
-/* ---------- Water surface ring (splash / wake) ---------- */
-export function waterRing() {
-  if (cache.has('ring')) return cache.get('ring');
-  const S = 128;
-  const c = makeCanvas(S, S);
-  const x = c.getContext('2d');
-  const g = x.createRadialGradient(S/2, S/2, S * 0.28, S/2, S/2, S/2);
-  g.addColorStop(0, 'rgba(255,255,255,0)');
-  g.addColorStop(0.7, 'rgba(255,255,255,0.85)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  x.fillStyle = g;
-  x.fillRect(0, 0, S, S);
-  const tex = finish(c);
-  cache.set('ring', tex);
-  return tex;
-}
+/* ---------- end textures ---------- */

@@ -380,6 +380,13 @@ export class World {
     }
   }
 
+  // reset scenery state between runs: deactivate live slots, rewind spawn cursor
+  resetScenery() {
+    for (const kind of Object.keys(this.scenery))
+      for (const s of this.scenery[kind]) { s.active = false; s.obj.visible = false; }
+    this._sceneryNextZ = 20;
+  }
+
   spawnSceneryRow(z) {
     const step = this.Q.sceneryStep;
     const q = this.env;
@@ -659,7 +666,7 @@ export class World {
         f.sprite.position.set(
           f.x + Math.sin(now * 0.7 + f.seed) * 1.5,
           f.y + Math.sin(now * 1.1 + f.seed * 2) * 0.5,
-          -((f.z + this.travel * 0.2) % 90)
+          ((f.z + this.travel * 0.2) % 90 + 90) % 90 * -1
         );
       }
     }

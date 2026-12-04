@@ -46,9 +46,7 @@ export class Game {
     this.active = [];
 
     this.state = 'menu';
-    this.finalizeRunPending = false;
     this.reset();
-
     this._fpsAcc = 0;
     this._fpsFrames = 0;
     this._fps = 60;
@@ -78,10 +76,12 @@ export class Game {
     this.shake = 0;
     this._spawnZ = 40;
     this.world.travel = 0;
+    this.world.resetScenery();
     this.world.applyEnvironment(0, true);
     this.bubble.visible = false;
     this.revivedThisRun = false;
-    this.finalizeRunPending = false;
+    this.bankedCoins = 0;
+    this._runCounted = false;
   }
 
   start() {
@@ -120,11 +120,11 @@ export class Game {
   }
 
   commitRun() {
-    if (!this.finalizeRunPending) return;
-    this.finalizeRunPending = false;
+    // no-op: runs are banked in gameOver(); kept as a hook for future mid-run quit banking
   }
 
   gameOver() {
+    if (this.state !== 'running') return; // revive re-entry guard
     this.state = 'over';
     Audio.sfx('gameover');
     Audio.stopEngine();
@@ -132,15 +132,19 @@ export class Game {
 
     const score = Math.floor(this.distance);
     const wasBest = score > this.profile.bestScore;
-    this.profile.runs++;
-    this.profile.bank += this.coins;
-    this.profile.totalCoins += this.coins;
+    // bank only coins collected since the last bank (revive continues the same run)
+    const delta = this.coins - (this.bankedCoins || 0);
+    if (!this._runCounted) { this.profile.runs++; this._runCounted = true; }
+    if (delta > 0) {
+      this.profile.bank += delta;
+      this.profile.totalCoins += delta;
+      this.bankedCoins = this.coins;
+    }
     if (wasBest) {
       this.profile.bestScore = score;
       Audio.sfx('newbest');
       hapticSuccess();
     }
-    this.finalizeRunPending = false;
 
     const canRevive = !this.revivedThisRun && this.profile.bank >= CONFIG.REVIVE_COST;
     this.ui.showGameOver(score, this.profile.bestScore, this.coins, wasBest, canRevive);
@@ -388,6 +392,8 @@ export class Game {
           if (e.kind === 'fish') {
             if (e.obj.position.y < 0.5) dodged = true;
             if (this.diving) dodged = true;
+            // a well-timed jump clears a leaping fish (apex 2.6 vs fish 2.2)
+            if (this.jumping && boatY > 1.2) dodged = true;
           } else if (e.kind === 'bird') {
             if (this.diving) dodged = true;
           } else {
@@ -515,7 +521,9 @@ export class Game {
       this._updateFx(dt);
     }
 
-    const worldSpeed = this.state === 'running' ? this.speed : 2.5;
+    // river drifts on menu/game-over, freezes during pause
+    const worldSpeed = this.state === 'running' ? this.speed
+      : (this.state === 'paused' ? 0 : 2.5);
     this.world.update(dt, worldSpeed, this.boatX);
 
     let nightTarget = 0;

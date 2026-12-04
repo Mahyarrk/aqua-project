@@ -10,7 +10,9 @@ import { coinFace, softDot } from './textures.js';
 /* ---------- shared materials ---------- */
 const _mats = new Map();
 function toonMat(color, opts = {}) {
-  const key = color + '_' + (opts.opacity ?? 1) + '_' + (opts.emissive ?? 0);
+  // key must cover every state that changes render behaviour
+  const key = [color, opts.opacity ?? 1, opts.emissive ?? 0, opts.emissiveIntensity ?? 1,
+               opts.transparent ? 1 : 0, opts.side ?? THREE.FrontSide].join('_');
   if (_mats.has(key)) return _mats.get(key);
   const m = new THREE.MeshToonMaterial({
     color,
