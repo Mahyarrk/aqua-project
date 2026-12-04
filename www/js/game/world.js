@@ -402,9 +402,11 @@ export class World {
           x = side * (CONFIG.RIVER_HALF * (0.55 + Math.random() * 0.35));
           yy = kind === 'lilies' ? 0.06 : 0.1;
         }
-        slot.obj.position.set(x, yy, z + (Math.random() - 0.5) * step);
+        // z is the world-ahead distance; jitter it once and store it in slot.z
+        const jitter = (Math.random() - 0.5) * step;
+        slot.obj.position.set(x, yy, -(z + jitter - this.travel));
         slot.active = true;
-        slot.z = slot.obj.position.z;
+        slot.z = z + jitter;
         slot.obj.visible = true;
         if (slot.obj.rotation) slot.obj.rotation.y = Math.random() * Math.PI * 2;
         // ducks are drawn facing right: mirror on the right bank so they face the river
@@ -624,19 +626,20 @@ export class World {
     nm.offset.x = Math.sin(this.travel * 0.02) * 0.05;
 
     while (this._sceneryNextZ < this.travel + CONFIG.SCENERY_DEPTH) {
-      this.spawnSceneryRow(-(this._sceneryNextZ - this.travel));
+      this.spawnSceneryRow(this._sceneryNextZ);
       this._sceneryNextZ += this.Q.sceneryStep;
     }
 
     for (const kind of Object.keys(this.scenery)) {
       for (const s of this.scenery[kind]) {
         if (!s.active) continue;
-        const relZ = s.z - this.travel;
+        // s.z stores the world-ahead distance; river z = travel - s.z (negative ahead)
+        const relZ = this.travel - s.z;
         if (relZ > 16) {
           s.active = false;
           s.obj.visible = false;
         } else {
-          s.obj.position.z = -relZ;
+          s.obj.position.z = relZ;
           if (kind === 'lilies' || kind === 'ducks' || kind === 'turtles') {
             const base = kind === 'lilies' ? 0.06 : 0.1;
             s.obj.position.y = base + Math.sin(this.travel * 0.6 + s.seed) * 0.05;

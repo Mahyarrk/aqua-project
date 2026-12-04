@@ -27,7 +27,7 @@ if (fs.existsSync(local)) {
     execSync(`curl -fsSL "${url}" -o "${dest}"`, { stdio: 'inherit' });
     // sanity check: fetched bytes must be three r160, not an error page
     const head = fs.readFileSync(dest, 'utf8').slice(0, 2000);
-    if (!/REVISION\s*=\s*['"]160/.test(head) && !head.includes('three.module.js')) {
+    if (!/REVISION\s*=\s*['"]160/.test(head)) {
       fs.unlinkSync(dest);
       console.error('vendor: downloaded file is not three r160, removed.');
       process.exit(1);

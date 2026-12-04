@@ -20,7 +20,11 @@ export function setHapticsEnabled(v) { enabled = !!v; }
 function vib(pattern) {
   if (!enabled) return;
   if (native && Cap && Cap.Plugins && Cap.Plugins.Haptics) {
-    try { Cap.Plugins.Haptics.vibrate(); } catch (e) { /* ignore */ }
+    try {
+      // duration = total ms for compound patterns, else the single ms value
+      const total = Array.isArray(pattern) ? pattern.reduce((a, b) => a + b, 0) : pattern;
+      Cap.Plugins.Haptics.vibrate({ duration: total });
+    } catch (e) { /* ignore */ }
     return;
   }
   if (navigator.vibrate) {
