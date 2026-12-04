@@ -7,6 +7,7 @@
 import { Audio } from '../core/audio.js';
 import { hapticLight } from '../core/haptics.js';
 import { sanitizeName, flushSoon } from '../core/storage.js';
+import { CONFIG } from '../core/config.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -107,7 +108,10 @@ export class UI {
       $('hud-fps').hidden = !v;
       this.cb.applySettings({ showFps: v });
     });
-    bindSegment('set-quality', 'quality', (v) => this.cb.applySettings({ quality: v }));
+    bindSegment('set-quality', 'quality', (v) => {
+      this.cb.applySettings({ quality: v });
+      this.toast('Graphics applied on next app start');
+    });
     bindSegment('set-daynight', 'daynight', (v) => this.cb.applySettings({ daynight: v }));
 
     $('set-reset').addEventListener('click', () => {
@@ -188,8 +192,8 @@ export class UI {
     btn.disabled = !reviveAvailable;
     btn.style.opacity = reviveAvailable ? '1' : '0.45';
     btn.textContent = reviveAvailable
-      ? 'Revive \u00b7 500 \ud83e\ude99'
-      : 'Need 500 \ud83e\ude99 to revive';
+      ? `Revive \u00b7 ${CONFIG.REVIVE_COST} \ud83e\ude99`
+      : `Need ${CONFIG.REVIVE_COST} \ud83e\ude99 to revive`;
   }
 
   showPauseStats(score, coins) {
