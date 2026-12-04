@@ -407,6 +407,8 @@ export class World {
         slot.z = slot.obj.position.z;
         slot.obj.visible = true;
         if (slot.obj.rotation) slot.obj.rotation.y = Math.random() * Math.PI * 2;
+        // ducks are drawn facing right: mirror on the right bank so they face the river
+        if (kind === 'ducks') slot.obj.scale.x = side === 1 ? -1 : 1;
       }
     };
     place('trees', Math.random() < 0.7 ? 1 : 0, CONFIG.RIVER_HALF + 4.0, CONFIG.RIVER_HALF + 17);
