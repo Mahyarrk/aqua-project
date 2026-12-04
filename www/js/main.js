@@ -99,6 +99,7 @@ async function boot() {
   window.addEventListener('mousedown', unlock, { once: true });
 
   console.log('AquaRush ready. Fair seas, ' + (profile.name || 'Captain') + '!');
+  window.__game = game; // dev/test hook: runtime probes and smoke tests
 }
 
 boot().catch((err) => {
