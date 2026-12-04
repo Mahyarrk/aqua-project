@@ -51,8 +51,15 @@ function parseSafe(raw) {
   try { return JSON.parse(raw); } catch (e) { return null; }
 }
 
+let writeQueue = Promise.resolve();
 async function writeRaw(data) {
+  // serialize writes so a slow earlier write can't land after a newer one
   const json = JSON.stringify(data);
+  writeQueue = writeQueue.then(() => doWrite(json), () => doWrite(json));
+  return writeQueue;
+}
+
+async function doWrite(json) {
   if (platform === 'native') {
     const { Preferences } = Cap.Plugins;
     await Preferences.set({ key: KEY, value: json });
@@ -61,14 +68,32 @@ async function writeRaw(data) {
   }
 }
 
+// clamp/coerce a settings value to its expected type, else fall back to default
+function norm(defaults, saved) {
+  const out = { ...defaults };
+  for (const k of Object.keys(defaults)) {
+    const v = saved?.[k];
+    const d = defaults[k];
+    if (typeof d === 'number' && Number.isFinite(v)) out[k] = Math.min(Math.max(v, 0), k === 'sensitivity' ? 10 : 100);
+    else if (typeof d === 'boolean') out[k] = typeof v === 'boolean' ? v : d;
+    else if (typeof d === 'string' && typeof v === 'string') out[k] = v;
+  }
+  return out;
+}
+
 export async function loadProfile() {
   const data = await readRaw();
-  if (!data) return null;
-  // merge with defaults so new setting keys survive app updates
+  if (!data || typeof data !== 'object') return null;
+  // merge with defaults so new setting keys survive app updates, then normalize types
   return {
     ...DEFAULT_PROFILE,
     ...data,
-    settings: { ...DEFAULT_PROFILE.settings, ...(data.settings || {}) },
+    settings: norm(DEFAULT_PROFILE.settings, data.settings || {}),
+    bank: Number.isFinite(data.bank) ? data.bank : 0,
+    bestScore: Number.isFinite(data.bestScore) ? data.bestScore : 0,
+    runs: Number.isFinite(data.runs) ? data.runs : 0,
+    totalCoins: Number.isFinite(data.totalCoins) ? data.totalCoins : 0,
+    name: typeof data.name === 'string' ? data.name : '',
   };
 }
 

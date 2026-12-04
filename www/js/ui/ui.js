@@ -114,10 +114,15 @@ export class UI {
     });
     bindSegment('set-daynight', 'daynight', (v) => this.cb.applySettings({ daynight: v }));
 
-    $('set-reset').addEventListener('click', () => {
+    $('set-reset').addEventListener('click', async () => {
       if (this._confirmReset) {
         this._confirmReset = false;
-        this.cb.resetProfile();
+        try {
+          await this.cb.resetProfile();
+        } catch (e) {
+          this.toast('Reset failed — try again');
+          return;
+        }
         this.toast('Profile wiped. Fresh waters!');
         this.show('screen-onboard');
       } else {

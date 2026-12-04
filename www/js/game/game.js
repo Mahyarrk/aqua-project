@@ -10,6 +10,7 @@ import { World } from './world.js';
 import { createBoat, createCoin, createRock, createLog, createBuoy, createFish, createBird, createBubble, createSplashPool, NightGlow } from './entities.js';
 import { Audio } from '../core/audio.js';
 import { hapticLight, hapticHit, hapticSuccess } from '../core/haptics.js';
+import { flushSoon } from '../core/storage.js';
 
 const LANE_X = (i) => (i - (CONFIG.LANES - 1) / 2) * CONFIG.LANE_WIDTH;
 
@@ -111,16 +112,30 @@ export class Game {
   }
 
   quitToMenu() {
+    const abandoned = this.state === 'running' || this.state === 'paused';
     this.state = 'menu';
     Audio.stopEngine();
     Audio.stopMusic();
-    this.commitRun();
+    if (abandoned) {
+      // a quit is still a run: bank collected coins so nothing is lost
+      this._bankCoins();
+      if (!this._runCounted) { this.profile.runs++; this._runCounted = true; }
+      const score = Math.floor(this.distance);
+      if (score > this.profile.bestScore) this.profile.bestScore = score;
+      flushSoon();
+    }
     this.ui.refreshMenu();
     this.ui.show('screen-menu');
   }
 
-  commitRun() {
-    // no-op: runs are banked in gameOver(); kept as a hook for future mid-run quit banking
+  // bank coins collected since the last bank point (revive/quit share the run)
+  _bankCoins() {
+    const delta = this.coins - (this.bankedCoins || 0);
+    if (delta > 0) {
+      this.profile.bank += delta;
+      this.profile.totalCoins += delta;
+      this.bankedCoins = this.coins;
+    }
   }
 
   gameOver() {
@@ -133,13 +148,8 @@ export class Game {
     const score = Math.floor(this.distance);
     const wasBest = score > this.profile.bestScore;
     // bank only coins collected since the last bank (revive continues the same run)
-    const delta = this.coins - (this.bankedCoins || 0);
     if (!this._runCounted) { this.profile.runs++; this._runCounted = true; }
-    if (delta > 0) {
-      this.profile.bank += delta;
-      this.profile.totalCoins += delta;
-      this.bankedCoins = this.coins;
-    }
+    this._bankCoins();
     if (wasBest) {
       this.profile.bestScore = score;
       Audio.sfx('newbest');
@@ -347,7 +357,8 @@ export class Game {
       e.obj.position.z = relZ;
 
       if (e.kind === 'fish') {
-        const prog = Math.max(0, Math.min(1, 1 - (e.z - dist) / 26));
+        // leap from 13 ahead to 4 behind so the fish is mid-arc AT the boat
+        const prog = Math.max(0, Math.min(1, (13 - (e.z - dist)) / 17));
         const arc = Math.sin(prog * Math.PI);
         e.obj.position.y = -0.6 + arc * CONFIG.FISH_JUMP_HEIGHT;
         e.obj.rotation.x = arc * 0.6;
