@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#79c6e8" />
+  <title>AquaRush</title>
+  <link rel="stylesheet" href="css/glass.css" />
+</head>
+<body>
+  <div id="app">
+
+    <!-- ======== GAME CANVAS ======== -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- ======== ONBOARDING / PROFILE CREATION (first launch) ======== -->
+    <section id="screen-onboard" class="screen">
+      <div class="glass-panel onboard-card">
+        <div class="logo">
+          <div class="logo-wave"><span>AQUA</span>RUSH</div>
+          <div class="logo-sub">sail the endless river</div>
+          <div class="logo-boat" aria-hidden="true">⛵</div>
+        </div>
+        <p class="tagline">Ahoy! Before we set sail…</p>
+        <label class="field-label" for="onboard-name">What's your name, captain?</label>
+        <input id="onboard-name" class="glass-input" type="text" maxlength="16" autocomplete="off" placeholder="e.g. Wave Rider" />
+        <button id="onboard-start" class="btn btn-primary">Set Sail</button>
+        <p class="hint">Everything is saved offline on this device.</p>
+      </div>
+    </section>
+
+    <!-- ======== MAIN MENU ======== -->
+    <section id="screen-menu" class="screen hidden">
+      <div class="menu-top">
+        <div class="glass-chip" id="menu-profile">⚓ Captain</div>
+        <div class="glass-chip" id="menu-clock" aria-hidden="true"></div>
+      </div>
+      <div class="glass-panel menu-card">
+        <div class="menu-logo">AQUA<span>RUSH</span></div>
+        <div class="menu-stats">
+          <div class="stat glass-chip">
+            <span class="stat-label">Best</span>
+            <span class="stat-value" id="menu-best">0</span>
+          </div>
+          <div class="stat glass-chip">
+            <span class="stat-label">Coin Bank</span>
+            <span class="stat-value" id="menu-bank">0</span>
+          </div>
+        </div>
+        <button id="btn-play" class="btn btn-primary">▶ Play</button>
+        <button id="btn-settings" class="btn btn-glass">Settings</button>
+      </div>
+      <div class="menu-footer hint">swipe to steer • swipe up to jump • swipe down to bubble-dive</div>
+    </section>
+
+    <!-- ======== SETTINGS ======== -->
+    <section id="screen-settings" class="screen hidden">
+      <div class="glass-panel settings-card">
+        <div class="settings-head">
+          <button id="set-back" class="btn btn-round btn-glass" aria-label="Back">‹</button>
+          <h2>Settings</h2>
+        </div>
+
+        <div class="set-row">
+          <span class="set-label">🎵 Music</span>
+          <input id="set-music" class="glass-slider" type="range" min="0" max="100" value="70" />
+        </div>
+        <div class="set-row">
+          <span class="set-label">🔊 Sound FX</span>
+          <input id="set-sfx" class="glass-slider" type="range" min="0" max="100" value="90" />
+        </div>
+        <div class="set-row">
+          <span class="set-label">📳 Haptics</span>
+          <label class="glass-toggle"><input id="set-haptics" type="checkbox" checked /><span class="toggle-pill"></span></label>
+        </div>
+        <div class="set-row">
+          <span class="set-label">✨ Graphics</span>
+          <div class="glass-segment" id="set-quality">
+            <button data-val="low">Low</button>
+            <button data-val="med" class="active">Med</button>
+            <button data-val="high">High</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <span class="set-label">🌗 Day / Night</span>
+          <div class="glass-segment" id="set-daynight">
+            <button data-val="auto" class="active">Auto</button>
+            <button data-val="day">Day</button>
+            <button data-val="night">Night</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <span class="set-label">👆 Swipe sensitivity</span>
+          <input id="set-sensitivity" class="glass-slider" type="range" min="1" max="10" value="5" />
+        </div>
+        <div class="set-row">
+          <span class="set-label">📈 Show FPS</span>
+          <label class="glass-toggle"><input id="set-fps" type="checkbox" /><span class="toggle-pill"></span></label>
+        </div>
+        <div class="set-row danger-row">
+          <span class="set-label">Danger zone</span>
+          <button id="set-reset" class="btn btn-danger">Reset profile data</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======== IN-GAME HUD ======== -->
+    <section id="screen-hud" class="screen hud hidden">
+      <div class="hud-top">
+        <div class="hud-left">
+          <div class="glass-chip hud-chip" id="hud-hearts" aria-label="Hearts">
+            <span class="heart heart-full">❤</span>
+            <span class="heart heart-full">❤</span>
+          </div>
+          <div class="glass-chip hud-chip" id="hud-recovery" hidden>recovering…</div>
+        </div>
+        <div class="hud-right">
+          <div class="glass-chip hud-chip" id="hud-score">0<span class="hud-sub">m</span></div>
+          <div class="glass-chip hud-chip coin-chip">🪙 <span id="hud-coins">0</span></div>
+          <button id="btn-pause" class="btn btn-round btn-glass" aria-label="Pause">❚❚</button>
+        </div>
+      </div>
+      <div class="hud-fps glass-chip" id="hud-fps" hidden>60 fps</div>
+    </section>
+
+    <!-- ======== PAUSE ======== -->
+    <section id="screen-pause" class="screen hidden">
+      <div class="glass-panel pause-card">
+        <h2>Paused</h2>
+        <div class="pause-stats hint" id="pause-stats">0 m • 0 coins</div>
+        <button id="btn-resume" class="btn btn-primary">Resume</button>
+        <button id="btn-restart" class="btn btn-glass">Restart</button>
+        <button id="btn-quit" class="btn btn-glass">Main Menu</button>
+      </div>
+    </section>
+
+    <!-- ======== GAME OVER / REVIVE ======== -->
+    <section id="screen-gameover" class="screen hidden">
+      <div class="glass-panel over-card">
+        <div class="over-emoji">💦</div>
+        <h2>Splashdown!</h2>
+        <div class="over-stats">
+          <div class="glass-chip">Score <b id="over-score">0</b></div>
+          <div class="glass-chip">Best <b id="over-best">0</b></div>
+          <div class="glass-chip coin-chip">🪙 <b id="over-coins">0</b></div>
+        </div>
+        <div id="over-newbest" class="newbest hidden">New record!</div>
+        <button id="btn-revive" class="btn btn-primary">Revive · 500 🪙</button>
+        <button id="btn-again" class="btn btn-glass">Sail Again</button>
+        <button id="btn-gmenu" class="btn btn-glass">Main Menu</button>
+      </div>
+    </section>
+
+    <!-- ======== TOAST ======== -->
+    <div id="toast" class="glass-chip toast hidden"></div>
+
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

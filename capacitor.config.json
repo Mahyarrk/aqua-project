@@ -1,0 +1,18 @@
+{
+  "appId": "com.aquaproject.aquarush",
+  "appName": "AquaRush",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "DARK",
+      "overlaysWebView": false,
+      "backgroundColor": "#79c6e8"
+    }
+  }
+}

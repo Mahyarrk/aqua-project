@@ -1,0 +1,115 @@
+/* ============================================================
+   AquaRush — Entry Point
+   Boot sequence: storage → profile (create on first launch) →
+   UI → Game → Input. Resize handling, clock chip, persistence.
+   ============================================================ */
+
+import { initStorage, loadProfile, saveProfile, wipeProfile, setCache, getCache, flushSoon } from './core/storage.js';
+import { initHaptics, setHapticsEnabled } from './core/haptics.js';
+import { Audio } from './core/audio.js';
+import { UI } from './ui/ui.js';
+import { Game } from './game/game.js';
+import { Input } from './game/input.js';
+
+async function boot() {
+  await initStorage();
+  initHaptics();
+
+  // load or create the single profile
+  let profile = await loadProfile();
+  if (!profile) {
+    profile = {
+      name: '', bestScore: 0, bestCoins: 0, bank: 0, runs: 0, totalCoins: 0,
+      settings: { music: 70, sfx: 90, haptics: true, quality: 'med', daynight: 'auto', sensitivity: 5, showFps: false },
+    };
+    await saveProfile(profile);
+  }
+  setCache(profile);
+
+  const canvas = document.getElementById('game-canvas');
+
+  // UI with all callbacks wired (game/input defined below, closures are fine)
+  const ui = new UI(profile, {
+    startRun: () => game.start(),
+    pause: () => game.pause(),
+    resume: () => game.resume(),
+    restart: () => game.start(),
+    quit: () => game.quitToMenu(),
+    revive: () => game.revive(),
+    applySettings: (s) => {
+      if (s.haptics !== undefined) setHapticsEnabled(s.haptics);
+      if (s.sensitivity !== undefined) input.setSensitivity(s.sensitivity);
+      game.applySettings(s);
+      flushSoon();
+    },
+    resetProfile: async () => {
+      const fresh = await wipeProfile();
+      setCache(fresh);
+      Object.assign(profile, fresh);
+      ui.refreshMenu();
+    },
+  });
+
+  // Game + Input
+  const game = new Game(canvas, profile, ui);
+  const input = new Input(canvas, (a) => game.action(a));
+  input.setSensitivity(profile.settings.sensitivity);
+  setHapticsEnabled(profile.settings.haptics);
+  Audio.setVolumes(profile.settings.music, profile.settings.sfx);
+
+  // initial screen
+  ui.refreshMenu();
+  ui.show(profile.name ? 'screen-menu' : 'screen-onboard');
+
+  // resize handling (portrait app)
+  const onResize = () => game.resize();
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', () => setTimeout(onResize, 250));
+  onResize();
+
+  // clock chip on the menu
+  const tickClock = () => {
+    const d = new Date();
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    ui.updateClock(`🕐 ${hh}:${mm}`);
+  };
+  tickClock();
+  setInterval(tickClock, 30000);
+
+  // start the render loop (menu shows the river flowing behind the glass)
+  game._loop();
+
+  // periodic profile flush to storage
+  setInterval(() => {
+    const p = getCache();
+    if (p) flushSoon();
+  }, 5000);
+
+  // persistence on app background/close (Capacitor)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      const p = getCache();
+      if (p) saveProfile(p);
+    }
+  });
+
+  // unlock Web Audio on first touch (mobile autoplay policy)
+  const unlock = () => {
+    Audio.ensureCtx();
+  };
+  window.addEventListener('touchstart', unlock, { once: true });
+  window.addEventListener('mousedown', unlock, { once: true });
+
+  console.log('AquaRush ready. Fair seas, ' + (profile.name || 'Captain') + '!');
+}
+
+boot().catch((err) => {
+  console.error('Boot failed:', err);
+  const t = document.getElementById('toast');
+  if (t) {
+    t.textContent = 'Something went wrong - restart the app';
+    t.classList.remove('hidden');
+    t.classList.add('show');
+  }
+});
