@@ -56,20 +56,11 @@ export const CONFIG = {
   // Scenery
   SCENERY_DEPTH: 260,
 
-  // Persistence
-  STORAGE_KEY: 'aquarush_profile_v1',
-
   // Audio
   MUSIC_GAIN: 0.5,
   SFX_GAIN: 0.9,
 
-  // Haptics (ms)
-  HAPTIC_LIGHT: 18,
-  HAPTIC_HIT: [70, 40, 90],
-
   // Gameplay constants
-  COIN_MAGNET_RADIUS: 1.6,     // generous cute pickup radius
-  COLLISION_RADIUS: 0.85,
   FISH_JUMP_HEIGHT: 2.2,       // max height of leaping fish
   BIRD_HEIGHT: 2.9,            // flying height of bird hazards
 };
@@ -85,10 +76,7 @@ export function densityAt(dist) {
   return CONFIG.DENSITY_START + (CONFIG.DENSITY_MAX - CONFIG.DENSITY_START) * t;
 }
 
-// Environment index for a given distance: zones grow slightly each lap
-// through all 5, then keep cycling in the same order.
+// Environment index for a given distance: fixed 600 m zones cycling all 5.
 export function envIndexAt(dist) {
-  const lap = Math.floor(dist / (CONFIG.ENVIRONMENTS.length * CONFIG.ENV_ZONE_LEN));
-  const inLap = dist % (CONFIG.ENVIRONMENTS.length * CONFIG.ENV_ZONE_LEN);
-  return Math.floor(inLap / (CONFIG.ENV_ZONE_LEN + lap * 80));
+  return Math.floor(dist / CONFIG.ENV_ZONE_LEN) % CONFIG.ENVIRONMENTS.length;
 }

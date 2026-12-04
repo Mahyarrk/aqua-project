@@ -18,6 +18,7 @@ export class UI {
     this.cb = callbacks; // {startRun, resume, restart, quit, revive, pause, applySettings, setName, resetProfile}
     this.toastTimer = null;
     this._confirmReset = false;
+    this._lastHud = '';
     this._bind();
   }
 
@@ -140,10 +141,29 @@ export class UI {
     $('menu-bank').textContent = this.profile.bank;
   }
 
+  // re-read profile into all settings controls (after profile reset)
+  syncSettings() {
+    const s = this.profile.settings;
+    $('set-music').value = s.music;
+    $('set-sfx').value = s.sfx;
+    $('set-sensitivity').value = s.sensitivity;
+    $('set-haptics').checked = s.haptics;
+    $('set-fps').checked = s.showFps;
+    $('hud-fps').hidden = !s.showFps;
+    for (const [id, key] of [['set-quality', 'quality'], ['set-daynight', 'daynight']]) {
+      for (const b of $(id).querySelectorAll('button'))
+        b.classList.toggle('active', b.dataset.val === s[key]);
+    }
+  }
+
   updateClock(str) { $('menu-clock').textContent = str; }
 
   /* --- HUD --- */
   setHud(hearts, recovery, score, coins) {
+    // skip DOM writes when nothing visible changed (called every frame)
+    const sig = hearts + '|' + recovery + '|' + score + '|' + coins;
+    if (sig === this._lastHud) return;
+    this._lastHud = sig;
     const hs = $('hud-hearts').querySelectorAll('.heart');
     hs.forEach((h, i) => {
       h.classList.toggle('heart-full', i < hearts);

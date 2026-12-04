@@ -77,6 +77,7 @@ export class Input {
   _endM() { this._active = false; this._moved = false; }
 
   _keydown(e) {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     switch (e.key) {
       case 'ArrowLeft': case 'a': case 'A': this.onAction('left'); break;
       case 'ArrowRight': case 'd': case 'D': this.onAction('right'); break;

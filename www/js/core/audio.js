@@ -114,6 +114,12 @@ class AudioEngine {
     const lookahead = 0.6;
     const prog = this.night ? PROG_NIGHT : PROG_DAY;
 
+    // after a background/suspend, cursors can lag far behind: resync instead
+    // of scheduling every missed event at once (audio burst + frame hitch)
+    for (const k of ['_nextChordAt', '_nextPluckAt', '_nextPercAt', '_nextBassAt']) {
+      if (this[k] < now - 1) this[k] = now + 0.05;
+    }
+
     if (this.night) {
       // ---- NIGHT: dreamy & calm ----
       const chordDur = 3.2;

@@ -17,12 +17,11 @@ export async function initStorage() {
   } catch (e) { /* stay web */ }
 }
 
-export function isNative() { return platform === 'native'; }
+export { platform as storagePlatform }; // dev/diagnostic visibility
 
 const DEFAULT_PROFILE = {
   name: '',
   bestScore: 0,
-  bestCoins: 0,
   bank: 0,            // coins stored across runs (for future shop + revive)
   runs: 0,
   totalCoins: 0,
@@ -41,10 +40,15 @@ async function readRaw() {
   if (platform === 'native') {
     const { Preferences } = Cap.Plugins;
     const res = await Preferences.get({ key: KEY });
-    return res.value ? JSON.parse(res.value) : null;
+    return parseSafe(res.value);
   }
-  const raw = localStorage.getItem(KEY);
-  return raw ? JSON.parse(raw) : null;
+  return parseSafe(localStorage.getItem(KEY));
+}
+
+// corrupt/truncated stored data must not brick boot — fall back to defaults
+function parseSafe(raw) {
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch (e) { return null; }
 }
 
 async function writeRaw(data) {
@@ -72,9 +76,11 @@ export async function saveProfile(profile) {
   await writeRaw(profile);
 }
 
-export async function wipeProfile() {
+export function wipeProfile() {
   const fresh = JSON.parse(JSON.stringify(DEFAULT_PROFILE));
-  await writeRaw(fresh);
+  clearTimeout(flushTimer);
+  cache = fresh;
+  flushTimer = setTimeout(() => saveProfile(cache), 400);
   return fresh;
 }
 
@@ -88,7 +94,14 @@ export function getCache() { return cache; }
 
 export function flushSoon() {
   clearTimeout(flushTimer);
-  flushTimer = setTimeout(() => saveProfile(cache), 400);
+  flushTimer = setTimeout(() => { if (cache) saveProfile(cache); }, 400);
+}
+
+// immediate save for app-background: cancels any pending debounced flush so
+// the two writes can't interleave out of order
+export function saveNow() {
+  clearTimeout(flushTimer);
+  if (cache) return saveProfile(cache);
 }
 
 // Name validation: trim, collapse spaces, clamp length, strip control chars

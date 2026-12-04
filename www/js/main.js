@@ -4,7 +4,7 @@
    UI → Game → Input. Resize handling, clock chip, persistence.
    ============================================================ */
 
-import { initStorage, loadProfile, saveProfile, wipeProfile, setCache, getCache, flushSoon } from './core/storage.js';
+import { initStorage, loadProfile, saveProfile, wipeProfile, setCache, saveNow } from './core/storage.js';
 import { initHaptics, setHapticsEnabled } from './core/haptics.js';
 import { Audio } from './core/audio.js';
 import { UI } from './ui/ui.js';
@@ -19,7 +19,7 @@ async function boot() {
   let profile = await loadProfile();
   if (!profile) {
     profile = {
-      name: '', bestScore: 0, bestCoins: 0, bank: 0, runs: 0, totalCoins: 0,
+      name: '', bestScore: 0, bank: 0, runs: 0, totalCoins: 0,
       settings: { music: 70, sfx: 90, haptics: true, quality: 'med', daynight: 'auto', sensitivity: 5, showFps: false },
     };
     await saveProfile(profile);
@@ -47,6 +47,11 @@ async function boot() {
       setCache(fresh);
       Object.assign(profile, fresh);
       ui.refreshMenu();
+      ui.syncSettings();
+      setHapticsEnabled(fresh.settings.haptics);
+      input.setSensitivity(fresh.settings.sensitivity);
+      Audio.setVolumes(fresh.settings.music, fresh.settings.sfx);
+      Audio.setNight(false);
     },
   });
 
@@ -56,6 +61,7 @@ async function boot() {
   input.setSensitivity(profile.settings.sensitivity);
   setHapticsEnabled(profile.settings.haptics);
   Audio.setVolumes(profile.settings.music, profile.settings.sfx);
+  ui.syncSettings(); // apply persisted settings to controls + HUD (e.g. showFps)
 
   // initial screen
   ui.refreshMenu();
@@ -80,18 +86,9 @@ async function boot() {
   // start the render loop (menu shows the river flowing behind the glass)
   game._loop();
 
-  // periodic profile flush to storage
-  setInterval(() => {
-    const p = getCache();
-    if (p) flushSoon();
-  }, 5000);
-
-  // persistence on app background/close (Capacitor)
+  // persistence: changes flush via flushSoon(); save on app background/close
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      const p = getCache();
-      if (p) saveProfile(p);
-    }
+    if (document.hidden) saveNow();
   });
 
   // unlock Web Audio on first touch (mobile autoplay policy)
