@@ -1,0 +1,12 @@
+name: ci
+on: [push]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: for f in www/js/main.js www/js/core/*.js www/js/game/*.js www/js/ui/*.js scripts/vendor.js; do node --check "$f"; done
+      - run: node tests/logic.test.mjs

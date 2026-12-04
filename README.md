@@ -47,6 +47,14 @@ npm run serve       # http://localhost:8080
 
 Desktop testing controls: swipe with mouse drag, or arrow keys / WASD.
 
+## Tests
+
+```bash
+node tests/logic.test.mjs   # pure-logic checks (env cycling, coin banking, name sanitization)
+```
+
+CI runs the syntax checks and these tests on every push (`.github/workflows/ci.yml`).
+
 ## Build the Android APK
 
 ```bash
