@@ -180,10 +180,12 @@ export class World {
       const z = pos.getZ(i); // local z = world y after rotation
       if (z < -minZ) continue;
       const x = pos.getX(i);
+      // travel term advects the whole wave field toward the camera with the boat
+      const adv = this.travel * 0.55;
       pos.setY(i,
         Math.sin(x * 0.14 + t * 1.6) * 0.22 +
-        Math.sin(z * 0.09 - t * 1.1) * 0.17 +
-        Math.sin((x + z) * 0.06 + t * 0.7) * 0.12
+        Math.sin(z * 0.09 - t * 1.1 + adv) * 0.17 +
+        Math.sin((x + z) * 0.06 + t * 0.7 + adv * 0.6) * 0.12
       );
     }
     pos.needsUpdate = true;
@@ -214,11 +216,11 @@ export class World {
     dirtR.position.set(CONFIG.RIVER_HALF + 30.3, -0.85, -160);
     this.scene.add(dirtL, dirtR);
 
-    const shoreMat = new THREE.MeshToonMaterial({ color: 0xf7e8b0, map: sandTexture(), gradientMap: toonGradient() });
+    this.shoreMat = new THREE.MeshToonMaterial({ color: 0xf7e8b0, map: sandTexture(), gradientMap: toonGradient() });
     const shoreGeo = new THREE.BoxGeometry(3.0, 0.35, 440);
-    const shoreL = new THREE.Mesh(shoreGeo, shoreMat);
+    const shoreL = new THREE.Mesh(shoreGeo, this.shoreMat);
     shoreL.position.set(-(CONFIG.RIVER_HALF + 1.3), 0.14, -160);
-    const shoreR = new THREE.Mesh(shoreGeo, shoreMat);
+    const shoreR = new THREE.Mesh(shoreGeo, this.shoreMat);
     shoreR.position.set(CONFIG.RIVER_HALF + 1.3, 0.14, -160);
     this.scene.add(shoreL, shoreR);
 
@@ -1000,6 +1002,13 @@ export class World {
     const nm = this.waterMat.normalMap;
     nm.offset.y -= speed * dt * 0.045;
     nm.offset.x = Math.sin(this.travel * 0.02) * 0.05;
+
+    // ground textures stream with the boat: 50 v-repeats over a 440-long bank
+    // = one repeat every 8.8 units, so offset tracks travel exactly
+    const flow = (this.travel / 8.8) % 1;
+    this.bankMatL.map.offset.y = flow;
+    this.dirtMatL.map.offset.y = flow * 1.0;
+    this.shoreMat.map.offset.y = flow;
 
     while (this._sceneryNextZ < this.travel + CONFIG.SCENERY_DEPTH) {
       this.spawnSceneryRow(this._sceneryNextZ);
