@@ -9,7 +9,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG, envIndexAt } from '../core/config.js';
 import { NightGlow } from './entities.js';
-import { waterNormal, skyGradient, cloud, duck, softDot, balloon, rainStreak } from './textures.js';
+import { waterNormal, skyGradient, cloud, duck, softDot, balloon, rainStreak, toonGradient, grassTexture, dirtTexture, sandTexture, rockTexture } from './textures.js';
 
 const _C_DAY = new THREE.Color(0xcfeffd);
 const _C_NIGHT_HEMI = new THREE.Color(0x2a3f66);
@@ -29,12 +29,14 @@ export class World {
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.Fog(0x9fe8ff, this.Q.fogNear, 170);
 
-    this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 500);
+    this.camera = new THREE.PerspectiveCamera(66, 1, 0.1, 500);
     this.camRig = new THREE.Group();
     this.camRig.add(this.camera);
     this.scene.add(this.camRig);
-    this.camera.position.set(0, 4.6, 8.2);
-    this.camera.lookAt(0, 1.2, -6);
+    // fixed camera on the middle lane: the boat moves within the frame,
+    // the camera never pans (Subway-Surfers style stability)
+    this.camera.position.set(0, 5.6, 11.5);
+    this.camera.lookAt(0, 0.8, -10);
 
     this.buildLights();
     this.buildSky();
@@ -172,9 +174,12 @@ export class World {
     this._waveAcc = 0;
     const t = performance.now() * 0.001;
     const pos = this.waterGeo.attributes.position;
+    // fog hides everything beyond ~170 units: skip those verts entirely (~60% of the plane)
+    const minZ = 170 - this.water.position.z + 30; // local z cutoff
     for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
       const z = pos.getZ(i); // local z = world y after rotation
+      if (z < -minZ) continue;
+      const x = pos.getX(i);
       pos.setY(i,
         Math.sin(x * 0.14 + t * 1.6) * 0.22 +
         Math.sin(z * 0.09 - t * 1.1) * 0.17 +
@@ -191,22 +196,40 @@ export class World {
   }
 
   buildBanks() {
-    this.bankMatL = new THREE.MeshToonMaterial({ color: CONFIG.ENVIRONMENTS[0].grass });
+    this.bankMatL = new THREE.MeshToonMaterial({ color: CONFIG.ENVIRONMENTS[0].grass, map: grassTexture(), gradientMap: toonGradient() });
     this.bankMatR = this.bankMatL.clone();
-    const geo = new THREE.BoxGeometry(60, 4, 440);
-    const bankL = new THREE.Mesh(geo, this.bankMatL);
-    bankL.position.set(-(CONFIG.RIVER_HALF + 30), 0.5, -160);
-    const bankR = new THREE.Mesh(geo, this.bankMatR);
-    bankR.position.set(CONFIG.RIVER_HALF + 30, 0.5, -160);
-    this.scene.add(bankL, bankR);
+    // layered riverbank: grass lip overhanging a darker earth face
+    this.dirtMatL = new THREE.MeshToonMaterial({ color: new THREE.Color(CONFIG.ENVIRONMENTS[0].grass).multiplyScalar(0.55), map: dirtTexture(), gradientMap: toonGradient() });
+    this.dirtMatR = this.dirtMatL.clone();
+    const geo = new THREE.BoxGeometry(60, 0.7, 440);
+    const grassL = new THREE.Mesh(geo, this.bankMatL);
+    grassL.position.set(-(CONFIG.RIVER_HALF + 30), 0.35, -160);
+    const grassR = new THREE.Mesh(geo, this.bankMatR);
+    grassR.position.set(CONFIG.RIVER_HALF + 30, 0.35, -160);
+    this.scene.add(grassL, grassR);
+    const dirtGeo = new THREE.BoxGeometry(60, 2.4, 440);
+    const dirtL = new THREE.Mesh(dirtGeo, this.dirtMatL);
+    dirtL.position.set(-(CONFIG.RIVER_HALF + 30.3), -0.85, -160);
+    const dirtR = new THREE.Mesh(dirtGeo, this.dirtMatR);
+    dirtR.position.set(CONFIG.RIVER_HALF + 30.3, -0.85, -160);
+    this.scene.add(dirtL, dirtR);
 
-    const shoreMat = new THREE.MeshToonMaterial({ color: 0xf7e8b0 });
+    const shoreMat = new THREE.MeshToonMaterial({ color: 0xf7e8b0, map: sandTexture(), gradientMap: toonGradient() });
     const shoreGeo = new THREE.BoxGeometry(3.0, 0.35, 440);
     const shoreL = new THREE.Mesh(shoreGeo, shoreMat);
     shoreL.position.set(-(CONFIG.RIVER_HALF + 1.3), 0.14, -160);
     const shoreR = new THREE.Mesh(shoreGeo, shoreMat);
     shoreR.position.set(CONFIG.RIVER_HALF + 1.3, 0.14, -160);
     this.scene.add(shoreL, shoreR);
+
+    // white foam line hugging the waterline (pulse opacity in update)
+    this.foamMat = new THREE.MeshBasicMaterial({ color: 0xeaf8ff, transparent: true, opacity: 0.5, depthWrite: false });
+    const foamGeo = new THREE.BoxGeometry(0.34, 0.12, 440);
+    this.foamL = new THREE.Mesh(foamGeo, this.foamMat);
+    this.foamL.position.set(-(CONFIG.RIVER_HALF + 0.35), 0.05, -160);
+    this.foamR = new THREE.Mesh(foamGeo, this.foamMat);
+    this.foamR.position.set(CONFIG.RIVER_HALF + 0.35, 0.05, -160);
+    this.scene.add(this.foamL, this.foamR);
   }
 
   makePeak(h, r, mat) {
@@ -236,9 +259,9 @@ export class World {
   }
 
   buildMountains() {
-    this.snowMat = new THREE.MeshToonMaterial({ color: 0xf4fbff });
-    this.mtnMatFar = new THREE.MeshToonMaterial({ color: 0x7fa8c8 });
-    this.mtnMatNear = new THREE.MeshToonMaterial({ color: 0x4f7a9f });
+    this.snowMat = new THREE.MeshToonMaterial({ color: 0xf4fbff, gradientMap: toonGradient() });
+    this.mtnMatFar = new THREE.MeshToonMaterial({ color: 0x7fa8c8, map: rockTexture(), gradientMap: toonGradient() });
+    this.mtnMatNear = new THREE.MeshToonMaterial({ color: 0x4f7a9f, map: rockTexture(), gradientMap: toonGradient() });
     this.mtnFar = [];
     this.mtnNear = [];
 
@@ -260,7 +283,10 @@ export class World {
     }
   }
 
-  toonMat(color) { return new THREE.MeshToonMaterial({ color }); }
+  toonMat(color) {
+    const m = new THREE.MeshToonMaterial({ color, gradientMap: toonGradient() });
+    return m;
+  }
 
   makeTree() {
     const g = new THREE.Group();
@@ -886,6 +912,9 @@ export class World {
     this.scene.fog.color.copy(l.fog);
     this.bankMatL.color.copy(l.grass);
     this.bankMatR.color.copy(l.grass);
+    // dirt face follows the grass tone, darker
+    this.dirtMatL.color.copy(l.grass).multiplyScalar(0.55);
+    this.dirtMatR.color.copy(l.grass).multiplyScalar(0.55);
     this.skyMat.map = skyGradient(l.sky.getHex(), l.fog.getHex(), 0xf0fdfc);
     this.skyMat.needsUpdate = true;
     this.mtnMatFar.color.copy(l.sky).lerp(_WHITE, 0.25);
@@ -1012,6 +1041,9 @@ export class World {
     if (b.position.x > 85) b.position.x = -85;
     b.material.opacity = 0.95 * (1 - this.dayNightMix) * (this.weatherMix > 0.3 ? 0.4 : 1);
 
+    // foam line pulses gently at the waterline
+    this.foamMat.opacity = 0.32 + Math.sin(this.travel * 0.15) * 0.12;
+
     this._updateWeather(dt);
 
     for (const m of this.mtnFar) {
@@ -1049,8 +1081,7 @@ export class World {
     const idx = envIndexAt(this.travel);
     if (idx !== this.envIdx) this.applyEnvironment(idx);
 
-    // keep the boat framed in EVERY lane: rig tracks the boat nearly fully
-    this.camRig.position.x += (boatX * 0.92 - this.camRig.position.x) * Math.min(1, dt * 8);
+    this.camRig.position.x = 0; // camera stays on the middle lane, always
   }
 
   resize(w, h) {

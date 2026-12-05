@@ -5,10 +5,11 @@
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { coinFace, softDot, boostChevron, distanceMarker, duck } from './textures.js';
+import { coinFace, softDot, boostChevron, distanceMarker, duck, toonGradient } from './textures.js';
 
 /* ---------- shared materials ---------- */
 const _mats = new Map();
+const _GRAD = () => toonGradient();
 function toonMat(color, opts = {}) {
   // key must cover every state that changes render behaviour
   const key = [color, opts.opacity ?? 1, opts.emissive ?? 0, opts.emissiveIntensity ?? 1,
@@ -21,6 +22,7 @@ function toonMat(color, opts = {}) {
     emissive: opts.emissive ?? 0x000000,
     emissiveIntensity: opts.emissiveIntensity ?? 1,
     side: opts.side ?? THREE.FrontSide,
+    gradientMap: _GRAD(),
   });
   _mats.set(key, m);
   return m;

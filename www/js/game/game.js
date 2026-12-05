@@ -586,6 +586,7 @@ export class Game {
   /* ---------------- collisions & hits ---------------- */
   _updateEntities(dt) {
     const dist = this.distance;
+    const nowMs = performance.now(); // one clock read per frame, reused per entity
     for (let i = this.active.length - 1; i >= 0; i--) {
       const e = this.active[i];
       const relZ = -(e.z - dist);
@@ -598,7 +599,7 @@ export class Game {
         e.obj.position.y = -0.6 + arc * CONFIG.FISH_JUMP_HEIGHT;
         e.obj.rotation.x = arc * 0.6;
       } else if (e.kind === 'bird') {
-        const t2 = performance.now() * 0.003 + e.phase;
+        const t2 = nowMs * 0.003 + e.phase;
         e.obj.position.y = CONFIG.BIRD_HEIGHT + Math.sin(t2 * 2) * 0.4;
         e.obj.position.x = LANE_X(e.lane) + Math.sin(t2) * 0.8;
         const w = e.obj.userData.wings;
@@ -615,13 +616,13 @@ export class Game {
           e.obj.position.y += (this.boat.position.y + 0.8 - e.obj.position.y) * pull * 1.4;
           e.z += (dist + 0.2 - e.z) * pull * 1.2; // accelerate its approach
         } else {
-          e.obj.position.y = 1.1 + Math.sin(performance.now() * 0.004 + e.phase) * 0.18;
+          e.obj.position.y = 1.1 + Math.sin(nowMs * 0.004 + e.phase) * 0.18;
         }
       } else if (e.kind === 'magnet' || e.kind === 'shield') {
         e.obj.rotation.y += dt * e.obj.userData.spin;
-        e.obj.position.y = 1.1 + Math.sin(performance.now() * 0.003 + e.phase) * 0.15;
+        e.obj.position.y = 1.1 + Math.sin(nowMs * 0.003 + e.phase) * 0.15;
       } else if (e.kind === 'gduck') {
-        e.obj.position.y = Math.sin(performance.now() * 0.004 + e.phase) * 0.12;
+        e.obj.position.y = Math.sin(nowMs * 0.004 + e.phase) * 0.12;
         e.obj.rotation.y = Math.sin(performance.now() * 0.001) * 0.4;
       }
 
@@ -834,10 +835,6 @@ export class Game {
     const flag = this.boat.userData.flag;
     flag.rotation.y = Math.sin(now * 6) * 0.3;
 
-    // keep the boat framed in EVERY lane: aim the camera at a point between
-    // the river center and the boat, then re-aim every frame
-    const camTargetX = this.boatX * 0.7;
-    this.camera.lookAt(camTargetX, 1.2, -8);
     this.boat.visible = this.ghost > 0 ? (Math.floor(now * 12) % 2 === 0) : true;
   }
 
