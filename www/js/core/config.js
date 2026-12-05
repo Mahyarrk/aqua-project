@@ -25,7 +25,8 @@ export const CONFIG = {
   SPAWN_AHEAD: 90.0,           // how far ahead of the boat things spawn
   DESPAWN_BEHIND: 14.0,
   COIN_ROW_MIN: 3,
-  COIN_ROW_MAX: 7,
+  COIN_ROW_MAX: 5,
+  COIN_ROW_CHANCE: 0.5,        // probability a row carries coins (economy valve)
 
   // Health / revive
   MAX_HEARTS: 2,
@@ -84,8 +85,8 @@ export const CONFIG = {
   TRAIL_COLORS: [0xeaf8ff, 0xffd166, 0x7cd4ff, 0xff6f91],
 
   // River drift: gentle pseudo-curvature so the run never feels dead straight
-  DRIFT_AMPLITUDE: 2.6,        // camera lateral sway (world units)
-  DRIFT_ROLL: 0.05,            // camera roll (radians)
+  DRIFT_AMPLITUDE: 1.0,        // camera lateral sway (world units)
+  DRIFT_ROLL: 0.025,           // camera roll (radians)
   MISSIONS: [
     { id: 'coins40', text: 'Collect 40 coins in one run', goal: 40 },
     { id: 'dist1000', text: 'Sail 1000 m in one run', goal: 1000 },
