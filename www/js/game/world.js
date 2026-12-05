@@ -618,23 +618,24 @@ export class World {
         if (kind === 'ducks') slot.obj.scale.x = side === 1 ? -1 : 1;
       }
     };
-    place('trees', Math.random() < 0.9 ? 1 + Math.floor(Math.random() * 2) : 0, CONFIG.RIVER_HALF + 2.0, CONFIG.RIVER_HALF + 9);
-    place('pines', Math.random() < 0.7 ? 1 + Math.floor(Math.random() * 2) : 0, CONFIG.RIVER_HALF + 2.0, CONFIG.RIVER_HALF + 8);
-    place('bushes', 2 + Math.floor(Math.random() * 2), CONFIG.RIVER_HALF + 1.5, CONFIG.RIVER_HALF + 6);
-    place('reeds', Math.random() < 0.7 ? 2 : 1, CONFIG.RIVER_HALF + 0.6, CONFIG.RIVER_HALF + 2.2);
-    place('lilies', q.key === 'frost' ? 0 : (Math.random() < 0.6 ? 1 : 0), 0, 0);
-    place('ducks', Math.random() < 0.2 ? 1 : 0, 0, 0);
-    place('turtles', Math.random() < 0.16 ? 1 : 0, 0, 0);
-    place('bunnies', Math.random() < 0.22 ? 1 : 0, CONFIG.RIVER_HALF + 1.5, CONFIG.RIVER_HALF + 5);
-    place('flowers', q.flower ? 2 + Math.floor(Math.random() * 2) : 0, CONFIG.RIVER_HALF + 1.0, CONFIG.RIVER_HALF + 4.5);
-
-    // biome extras: each environment brings its own landmarks & flora.
-    // keep x-ranges inside the narrow portrait frustum: half-width ≈ 0.27 × distance
+    // per-row placement: base density + biome extras. The jungle is visibly
+    // lusher (more canopy, more undergrowth); keep x-ranges inside the narrow
+    // portrait frustum: half-width ≈ 0.27 × distance
     const R = CONFIG.RIVER_HALF;
     const k = q.key;
+    const jungle = k === 'jungle';
     const maybe = (p) => (Math.random() < p ? 1 : 0);
-    place('ferns', k === 'jungle' ? (Math.random() < 0.8 ? 2 : 1) : 0, R + 1.2, R + 6);
-    place('mushrooms', k === 'jungle' ? maybe(0.45) : 0, R + 1.5, R + 4.5);
+    place('trees', jungle ? 2 + Math.floor(Math.random() * 2) : (Math.random() < 0.9 ? 1 + Math.floor(Math.random() * 2) : 0), R + 2.0, R + 9);
+    place('pines', jungle ? 1 + Math.floor(Math.random() * 2) : (Math.random() < 0.7 ? 1 + Math.floor(Math.random() * 2) : 0), CONFIG.RIVER_HALF + 2.0, CONFIG.RIVER_HALF + 8);
+    place('bushes', jungle ? 3 + Math.floor(Math.random() * 2) : 2 + Math.floor(Math.random() * 2), CONFIG.RIVER_HALF + 1.5, CONFIG.RIVER_HALF + 6);
+    place('reeds', Math.random() < 0.7 ? 2 : 1, CONFIG.RIVER_HALF + 0.6, CONFIG.RIVER_HALF + 2.2);
+    place('lilies', q.key === 'frost' ? 0 : (Math.random() < 0.5 ? 1 : 0), 0, 0);
+    place('ducks', Math.random() < 0.2 ? 1 : 0, 0, 0);
+    place('turtles', Math.random() < 0.16 ? 1 : 0, 0, 0);
+    place('bunnies', jungle ? 0 : (Math.random() < 0.22 ? 1 : 0), CONFIG.RIVER_HALF + 1.5, CONFIG.RIVER_HALF + 5);
+    place('flowers', q.flower ? 2 + Math.floor(Math.random() * 2) : 0, CONFIG.RIVER_HALF + 1.0, CONFIG.RIVER_HALF + 4.5);
+    place('ferns', jungle ? 2 + Math.floor(Math.random() * 2) : 0, R + 1.2, R + 6);
+    place('mushrooms', jungle ? Math.floor(Math.random() * 3) : 0, R + 1.5, R + 4.5);
     place('huts', (k === 'meadow' || k === 'sunset') ? maybe(0.12) : 0, R + 4, R + 10);
     place('windmills', k === 'meadow' ? maybe(0.06) : 0, R + 5, R + 12);
     place('lighthouses', k === 'sunset' ? maybe(0.045) : 0, R + 5, R + 11);
@@ -993,7 +994,8 @@ export class World {
     const idx = envIndexAt(this.travel);
     if (idx !== this.envIdx) this.applyEnvironment(idx);
 
-    this.camRig.position.x += (boatX * 0.55 - this.camRig.position.x) * Math.min(1, dt * 3);
+    // keep the boat framed in EVERY lane: rig tracks the boat nearly fully
+    this.camRig.position.x += (boatX * 0.92 - this.camRig.position.x) * Math.min(1, dt * 8);
   }
 
   resize(w, h) {

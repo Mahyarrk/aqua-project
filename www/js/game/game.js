@@ -432,10 +432,10 @@ export class Game {
       }
     }
 
-    // coins: a row of 3-7 in one free lane — the lane must be clear of
+    // coins: a row of 3-5 in one free lane — the lane must be clear of
     // ALL obstacles/hazards across the coin row's entire z-span, including
     // hazards from previous rows (e.g. fish placed at z+13).
-    if (Math.random() < 0.75 && freeLanes.length) {
+    if (Math.random() < CONFIG.COIN_ROW_CHANCE && freeLanes.length) {
       const n = CONFIG.COIN_ROW_MIN + Math.floor(Math.random() * (CONFIG.COIN_ROW_MAX - CONFIG.COIN_ROW_MIN + 1));
       const span = (n - 1) * 2.2;
       const zEnd = z + span;
@@ -608,10 +608,14 @@ export class Game {
         }
       } else if (e.kind === 'coin') {
         e.obj.userData.coin.rotation.y += dt * e.obj.userData.spin;
-        e.obj.position.y = 1.1 + Math.sin(performance.now() * 0.004 + e.phase) * 0.18;
-        // magnet: pull coins within range straight to the boat
+        // magnet: suck the coin INTO the boat — pull x, y and z, then gulp it
         if (this.magnetT > 0 && e.z - dist < CONFIG.MAGNET_RANGE) {
-          e.obj.position.x += (this.boat.position.x - e.obj.position.x) * Math.min(1, dt * 8);
+          const pull = Math.min(1, dt * 6);
+          e.obj.position.x += (this.boat.position.x - e.obj.position.x) * pull;
+          e.obj.position.y += (this.boat.position.y + 0.8 - e.obj.position.y) * pull * 1.4;
+          e.z += (dist + 0.2 - e.z) * pull * 1.2; // accelerate its approach
+        } else {
+          e.obj.position.y = 1.1 + Math.sin(performance.now() * 0.004 + e.phase) * 0.18;
         }
       } else if (e.kind === 'magnet' || e.kind === 'shield') {
         e.obj.rotation.y += dt * e.obj.userData.spin;
@@ -830,6 +834,10 @@ export class Game {
     const flag = this.boat.userData.flag;
     flag.rotation.y = Math.sin(now * 6) * 0.3;
 
+    // keep the boat framed in EVERY lane: aim the camera at a point between
+    // the river center and the boat, then re-aim every frame
+    const camTargetX = this.boatX * 0.7;
+    this.camera.lookAt(camTargetX, 1.2, -8);
     this.boat.visible = this.ghost > 0 ? (Math.floor(now * 12) % 2 === 0) : true;
   }
 
