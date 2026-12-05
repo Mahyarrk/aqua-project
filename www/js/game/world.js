@@ -90,6 +90,14 @@ export class World {
     this.sunDisc.position.set(50, 70, -220);
     this.scene.add(this.sunDisc);
 
+    // soft lens-flare halo around the sun (day only)
+    this.sunFlare = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softDot('#ffe9b0'), transparent: true, opacity: 0.3, fog: false, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+    this.sunFlare.scale.set(80, 80, 1);
+    this.sunFlare.position.copy(this.sunDisc.position);
+    this.scene.add(this.sunFlare);
+
     this.moonDisc = new THREE.Sprite(new THREE.SpriteMaterial({
       map: softDot('#e8f0ff'), transparent: true, fog: false, depthWrite: false,
     }));
@@ -97,6 +105,14 @@ export class World {
     this.moonDisc.position.set(-55, 62, -220);
     this.moonDisc.material.opacity = 0;
     this.scene.add(this.moonDisc);
+
+    // moon glitter path on the water at night
+    this.moonReflect = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softDot('#dfeaff'), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+    this.moonReflect.scale.set(7, 60, 1);
+    this.moonReflect.position.set(-30, 0.3, -80);
+    this.scene.add(this.moonReflect);
 
     const starGeo = new THREE.BufferGeometry();
     const starCount = 240;
@@ -537,8 +553,8 @@ export class World {
       ferns: [], mushrooms: [], huts: [], windmills: [], lighthouses: [], stones: [], snowmen: [], campfires: [],
     };
     const spawnCounts = {
-      trees: 22, pines: 22, bushes: 20, reeds: 16, lilies: 10, ducks: 6, turtles: 6, bunnies: 8, flowers: 22,
-      ferns: 16, mushrooms: 10, huts: 5, windmills: 2, lighthouses: 1, stones: 12, snowmen: 3, campfires: 5,
+      trees: 40, pines: 30, bushes: 36, reeds: 20, lilies: 12, ducks: 8, turtles: 8, bunnies: 10, flowers: 36,
+      ferns: 24, mushrooms: 14, huts: 6, windmills: 3, lighthouses: 2, stones: 16, snowmen: 4, campfires: 6,
     };
     const makers = {
       trees: () => this.makeTree(),
@@ -602,28 +618,29 @@ export class World {
         if (kind === 'ducks') slot.obj.scale.x = side === 1 ? -1 : 1;
       }
     };
-    place('trees', Math.random() < 0.7 ? 1 : 0, CONFIG.RIVER_HALF + 4.0, CONFIG.RIVER_HALF + 17);
-    place('pines', Math.random() < 0.7 ? 1 : 0, CONFIG.RIVER_HALF + 3.5, CONFIG.RIVER_HALF + 15);
-    place('bushes', Math.random() < 0.75 ? 2 : 1, CONFIG.RIVER_HALF + 2.4, CONFIG.RIVER_HALF + 10);
-    place('reeds', Math.random() < 0.6 ? 2 : 1, CONFIG.RIVER_HALF + 0.6, CONFIG.RIVER_HALF + 2.2);
-    place('lilies', q.key === 'frost' ? 0 : (Math.random() < 0.5 ? 1 : 0), 0, 0);
-    place('ducks', Math.random() < 0.16 ? 1 : 0, 0, 0);
-    place('turtles', Math.random() < 0.14 ? 1 : 0, 0, 0);
-    place('bunnies', Math.random() < 0.18 ? 1 : 0, CONFIG.RIVER_HALF + 2.8, CONFIG.RIVER_HALF + 8);
-    place('flowers', q.flower ? (Math.random() < 0.7 ? 2 : 1) : 0, CONFIG.RIVER_HALF + 2.2, CONFIG.RIVER_HALF + 7);
+    place('trees', Math.random() < 0.9 ? 1 + Math.floor(Math.random() * 2) : 0, CONFIG.RIVER_HALF + 2.0, CONFIG.RIVER_HALF + 9);
+    place('pines', Math.random() < 0.7 ? 1 + Math.floor(Math.random() * 2) : 0, CONFIG.RIVER_HALF + 2.0, CONFIG.RIVER_HALF + 8);
+    place('bushes', 2 + Math.floor(Math.random() * 2), CONFIG.RIVER_HALF + 1.5, CONFIG.RIVER_HALF + 6);
+    place('reeds', Math.random() < 0.7 ? 2 : 1, CONFIG.RIVER_HALF + 0.6, CONFIG.RIVER_HALF + 2.2);
+    place('lilies', q.key === 'frost' ? 0 : (Math.random() < 0.6 ? 1 : 0), 0, 0);
+    place('ducks', Math.random() < 0.2 ? 1 : 0, 0, 0);
+    place('turtles', Math.random() < 0.16 ? 1 : 0, 0, 0);
+    place('bunnies', Math.random() < 0.22 ? 1 : 0, CONFIG.RIVER_HALF + 1.5, CONFIG.RIVER_HALF + 5);
+    place('flowers', q.flower ? 2 + Math.floor(Math.random() * 2) : 0, CONFIG.RIVER_HALF + 1.0, CONFIG.RIVER_HALF + 4.5);
 
-    // biome extras: each environment brings its own landmarks & flora
+    // biome extras: each environment brings its own landmarks & flora.
+    // keep x-ranges inside the narrow portrait frustum: half-width ≈ 0.27 × distance
     const R = CONFIG.RIVER_HALF;
     const k = q.key;
     const maybe = (p) => (Math.random() < p ? 1 : 0);
     place('ferns', k === 'jungle' ? (Math.random() < 0.8 ? 2 : 1) : 0, R + 1.2, R + 6);
-    place('mushrooms', k === 'jungle' ? maybe(0.45) : 0, R + 2, R + 7);
-    place('huts', (k === 'meadow' || k === 'sunset') ? maybe(0.10) : 0, R + 12, R + 24);
-    place('windmills', k === 'meadow' ? maybe(0.05) : 0, R + 16, R + 28);
-    place('lighthouses', k === 'sunset' ? maybe(0.035) : 0, R + 14, R + 22);
-    place('stones', (k === 'frost' || k === 'sunset') ? maybe(0.5) : 0, R + 1.5, R + 8);
-    place('snowmen', k === 'frost' ? maybe(0.09) : 0, R + 3, R + 10);
-    place('campfires', k === 'twilight' ? maybe(0.16) : 0, R + 2.5, R + 7);
+    place('mushrooms', k === 'jungle' ? maybe(0.45) : 0, R + 1.5, R + 4.5);
+    place('huts', (k === 'meadow' || k === 'sunset') ? maybe(0.12) : 0, R + 4, R + 10);
+    place('windmills', k === 'meadow' ? maybe(0.06) : 0, R + 5, R + 12);
+    place('lighthouses', k === 'sunset' ? maybe(0.045) : 0, R + 5, R + 11);
+    place('stones', (k === 'frost' || k === 'sunset') ? maybe(0.5) : 0, R + 1.0, R + 5);
+    place('snowmen', k === 'frost' ? maybe(0.10) : 0, R + 2, R + 6);
+    place('campfires', k === 'twilight' ? maybe(0.18) : 0, R + 1.5, R + 5);
   }
 
   buildClouds() {
@@ -846,6 +863,8 @@ export class World {
     this.ambient2.intensity = 0.25 + n * 0.35;
     this.sunDisc.material.opacity = 1 - n;
     this.moonDisc.material.opacity = n;
+    this.sunFlare.material.opacity = (1 - n) * (0.24 + Math.sin(performance.now() * 0.002) * 0.08);
+    this.moonReflect.material.opacity = n * 0.4;
     this.stars.material.opacity = n * 0.9;
 
     // NIGHT SKY: crossfade the sky dome gradient to a deep night palette.

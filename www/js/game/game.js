@@ -7,10 +7,11 @@
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG, speedAt, densityAt } from '../core/config.js';
 import { World } from './world.js';
-import { createBoat, createCoin, createRock, createLog, createBuoy, createFish, createBird, createBubble, createSplashPool, NightGlow } from './entities.js';
+import { createBoat, createCoin, createRock, createLog, createBuoy, createFish, createBird, createBubble, createSplashPool, createMagnet, createShieldToken, createBoostPad, createGoldenDuck, createMarker, NightGlow } from './entities.js';
 import { Audio } from '../core/audio.js';
 import { hapticLight, hapticHit, hapticSuccess } from '../core/haptics.js';
 import { flushSoon } from '../core/storage.js';
+import { softDot } from './textures.js';
 
 const LANE_X = (i) => (i - (CONFIG.LANES - 1) / 2) * CONFIG.LANE_WIDTH;
 
@@ -43,8 +44,34 @@ export class Game {
     this.splash = createSplashPool(Math.round(14 * this.Q.particles));
     for (const p of this.splash) this.scene.add(p.sprite);
 
-    this.pools = { coin: [], rock: [], log: [], buoy: [], fish: [], bird: [] };
+    this.pools = { coin: [], rock: [], log: [], buoy: [], fish: [], bird: [], magnet: [], shield: [], boost: [], gduck: [], marker: [] };
     this.active = [];
+
+    // power-up & extras state
+    this.magnetT = 0;
+    this.shieldOn = false;
+    this.boostT = 0;
+    this.slowmoT = 0;
+    this.buoysPassed = 0;
+    this.nearMisses = 0;
+    this.reachedFrost = false;
+    this._nextCheckpoint = CONFIG.CHECKPOINT_EVERY;
+    this._lastEnvIdx = 0;
+
+    // wake trail: fading foam sprites behind the boat
+    this.wake = [];
+    const wakeTex = softDot('#eaf8ff');
+    for (let i = 0; i < 18; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: wakeTex, transparent: true, opacity: 0, depthWrite: false,
+      }));
+      s.visible = false;
+      this.scene.add(s);
+      this.wake.push({ sprite: s, life: 0 });
+    }
+    this._wakeTimer = 0;
+
+    if (!this.profile.missions || !this.profile.missions.length) this._pickMissions();
 
     this.state = 'menu';
     this.reset();
@@ -83,16 +110,55 @@ export class Game {
     this.revivedThisRun = false;
     this.bankedCoins = 0;
     this._runCounted = false;
+    this.magnetT = 0;
+    this.shieldOn = false;
+    this.boostT = 0;
+    this.slowmoT = 0;
+    this.landGrace = 0;
+    this.buoysPassed = 0;
+    this.nearMisses = 0;
+    this.reachedFrost = false;
+    this._nextCheckpoint = CONFIG.CHECKPOINT_EVERY;
+    this._lastEnvIdx = 0;
+    this.coinsMult = 1;
+    this.bubble.visible = false;
+    this.boat.userData.snowDust.visible = false;
+    for (const w of this.wake) { w.life = 0; w.sprite.visible = false; }
   }
 
   start() {
     this.reset();
     this.state = 'running';
+    this._rollDailyStreak();
     Audio.startMusic();
     Audio.startEngine();
     this.ui.show('screen-hud');
     this._clock.getDelta();
     if (!this._raf) this._raf = requestAnimationFrame(this._loop);
+  }
+
+  // daily streak: first run of a day continues/starts the streak and doubles coins
+  _rollDailyStreak() {
+    const today = new Date().toDateString();
+    if (this.profile.lastDay === today) { this.coinsMult = 1; return; }
+    const yesterday = new Date(Date.now() - 864e5).toDateString();
+    this.profile.streak = this.profile.lastDay === yesterday ? this.profile.streak + 1 : 1;
+    this.profile.lastDay = today;
+    this.coinsMult = 2;
+    this.ui.toast(`Day ${this.profile.streak} streak — 2× coins today!`);
+    flushSoon();
+    this.ui.refreshMenu();
+  }
+
+  // pick 3 random mission ids for the profile
+  _pickMissions() {
+    const ids = CONFIG.MISSIONS.map(m => m.id);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    this.profile.missions = ids.slice(0, 3);
+    flushSoon();
   }
 
   pause() {
@@ -157,9 +223,50 @@ export class Game {
     }
 
     const canRevive = !this.revivedThisRun && this.profile.bank >= CONFIG.REVIVE_COST;
-    this.ui.showGameOver(score, this.profile.bestScore, this.coins, wasBest, canRevive);
+    this._checkMissions(score);
+    this._checkAchievements(score);
+    this.ui.showGameOver(score, this.profile.bestScore, this.coins, wasBest, canRevive, wasBest);
     this.ui.refreshBank();
     this.ui.show('screen-gameover');
+  }
+
+  // missions: evaluate per-run stats when a run ends; rotate on full completion
+  _checkMissions(score) {
+    const stats = { coins40: this.coins, dist1000: score, buoys10: this.buoysPassed, nearmiss3: this.nearMisses, dist2000: score };
+    let allDone = true;
+    for (const id of this.profile.missions) {
+      const m = CONFIG.MISSIONS.find(m => m.id === id);
+      if (m && (stats[id] || 0) < m.goal) allDone = false;
+    }
+    if (!allDone) return;
+    this.profile.bank += CONFIG.MISSION_REWARD;
+    this._pickMissions();
+    this.ui.toast(`Missions complete! +${CONFIG.MISSION_REWARD} 🪙`, 2600);
+    this.ui.refreshMenu();
+  }
+
+  // achievements: unlock once, toast on the run-end screen
+  _checkAchievements(score) {
+    const unlocked = (id) => this.profile.achievements.includes(id);
+    const earn = (id) => {
+      if (unlocked(id)) return;
+      this.profile.achievements.push(id);
+      const a = CONFIG.ACHIEVEMENTS.find(a => a.id === id);
+      if (a) this.ui.toast(`🏆 ${a.text}`, 2600);
+    };
+    if (this.revivedThisRun) earn('first_revive');
+    if (score >= 1000) earn('dist1000');
+    if (score >= 2500) earn('dist2500');
+    if (this.profile.bank >= 2000) earn('bank2000');
+    if (this._nightRun) earn('night');
+    if (this.reachedFrost) earn('frost');
+    flushSoon();
+  }
+
+  // capture the current frame as PNG bytes for the share sheet
+  captureFrame() {
+    this.renderer.render(this.scene, this.camera);
+    return this.renderer.domElement.toDataURL('image/png');
   }
 
   revive() {
@@ -179,7 +286,7 @@ export class Game {
   }
 
   /* ---------------- entity spawn / recycle ---------------- */
-  _take(kind) {
+  _take(kind, meters) {
     let obj = this.pools[kind].pop();
     if (!obj) {
       obj = kind === 'coin' ? createCoin()
@@ -187,6 +294,11 @@ export class Game {
         : kind === 'log' ? createLog()
         : kind === 'buoy' ? createBuoy()
         : kind === 'fish' ? createFish()
+        : kind === 'magnet' ? createMagnet()
+        : kind === 'shield' ? createShieldToken()
+        : kind === 'boost' ? createBoostPad()
+        : kind === 'gduck' ? createGoldenDuck()
+        : kind === 'marker' ? createMarker(meters)
         : createBird();
       this.scene.add(obj);
     }
@@ -199,6 +311,15 @@ export class Game {
       this._spawnRow(this._spawnZ);
       const gap = (1 / densityAt(this.distance)) * (7 + Math.random() * 6);
       this._spawnZ += gap;
+    }
+    // checkpoint stones every 500 m at the river edge (not pooled: each shows its own distance)
+    while (this._nextCheckpoint < this.distance + CONFIG.SPAWN_AHEAD) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const obj = createMarker(this._nextCheckpoint);
+      this.scene.add(obj);
+      obj.position.set(side * (CONFIG.RIVER_HALF - 0.6), 0, -(this._nextCheckpoint - this.distance));
+      this.active.push({ obj, kind: 'marker', lane: -1, z: this._nextCheckpoint, passed: false, phase: 0, startZ: this._nextCheckpoint, dirX: 1 });
+      this._nextCheckpoint += CONFIG.CHECKPOINT_EVERY;
     }
   }
 
@@ -288,6 +409,27 @@ export class Game {
         }
       }
     }
+
+    // power-up tokens & the golden duck (rare, only on free lanes)
+    if (freeLanes.length) {
+      const r = Math.random();
+      const pickLane = () => freeLanes[Math.floor(Math.random() * freeLanes.length)];
+      if (r < 0.05) this._placeToken('magnet', pickLane(), z);
+      else if (r < 0.10) this._placeToken('shield', pickLane(), z);
+      else if (r < 0.16) this._placeToken('boost', pickLane(), z);
+      else if (r < 0.18) this._placeToken('gduck', pickLane(), z + 5);
+    }
+  }
+
+  _placeToken(kind, lane, z) {
+    const dist = this.distance;
+    const obj = this._take(kind);
+    const y = kind === 'boost' ? 0 : 1.1;
+    obj.position.set(LANE_X(lane), y, -(z - dist));
+    this.active.push({
+      obj, kind, lane, z, passed: false,
+      phase: Math.random() * Math.PI * 2, startZ: z, dirX: 1,
+    });
   }
 
   /* ---------------- actions from input ---------------- */
@@ -320,6 +462,41 @@ export class Game {
   }
 
   /* ---------------- splash fx ---------------- */
+  // wake trail: foam puffs peeling off the stern while moving
+  _updateWake(dt) {
+    const speedNorm = this.state === 'running' ? (this.speed - CONFIG.SPEED_START) / (CONFIG.SPEED_MAX - CONFIG.SPEED_START) : 0.2;
+    this._wakeTimer -= dt;
+    if (this._wakeTimer <= 0 && (this.state === 'running' || this.state === 'menu')) {
+      this._wakeTimer = 0.05 - speedNorm * 0.025;
+      let spawned = 0;
+      for (const w of this.wake) {
+        if (w.life > 0) continue;
+        w.life = 1.2;
+        w.sprite.visible = true;
+        const side = spawned === 0 ? -1 : 1; // alternate sides for a symmetric V
+        w.side = side;
+        w.sprite.position.set(
+          this.boat.position.x + side * (0.34 + Math.random() * 0.12),
+          0.08,
+          this.boat.position.z + 0.85 + Math.random() * 0.25
+        );
+        w.seed = Math.random() * 6;
+        if (++spawned >= 2) break;
+      }
+    }
+    for (const w of this.wake) {
+      if (w.life <= 0) continue;
+      w.life -= dt * 1.1;
+      if (w.life <= 0) { w.sprite.visible = false; w.sprite.material.opacity = 0; continue; }
+      const t = 1 - w.life / 1.2;
+      w.sprite.position.z += dt * 2.4;
+      w.sprite.position.x += (w.side || 1) * dt * 1.6; // spread outward → V-shaped wake
+      const s = 0.3 + t * 1.0;
+      w.sprite.scale.set(s, s, 1);
+      w.sprite.material.opacity = 0.6 * (1 - t);
+    }
+  }
+
   _burst(at, count, spread) {
     for (const p of this.splash) {
       if (p.life > 0) continue;
@@ -374,13 +551,32 @@ export class Game {
       } else if (e.kind === 'coin') {
         e.obj.userData.coin.rotation.y += dt * e.obj.userData.spin;
         e.obj.position.y = 1.1 + Math.sin(performance.now() * 0.004 + e.phase) * 0.18;
+        // magnet: pull coins within range straight to the boat
+        if (this.magnetT > 0 && e.z - dist < CONFIG.MAGNET_RANGE) {
+          e.obj.position.x += (this.boat.position.x - e.obj.position.x) * Math.min(1, dt * 8);
+        }
+      } else if (e.kind === 'magnet' || e.kind === 'shield') {
+        e.obj.rotation.y += dt * e.obj.userData.spin;
+        e.obj.position.y = 1.1 + Math.sin(performance.now() * 0.003 + e.phase) * 0.15;
+      } else if (e.kind === 'gduck') {
+        e.obj.position.y = Math.sin(performance.now() * 0.004 + e.phase) * 0.12;
+        e.obj.rotation.y = Math.sin(performance.now() * 0.001) * 0.4;
       }
 
       if (e.z < dist - CONFIG.DESPAWN_BEHIND) {
+        if (e.kind === 'buoy') this.buoysPassed++;
         e.obj.visible = false;
-        this.pools[e.kind].push(e.obj);
+        if (e.kind === 'marker') this.scene.remove(e.obj);
+        else this.pools[e.kind].push(e.obj);
         this.active.splice(i, 1);
         continue;
+      }
+
+      // near-miss awarded the moment the obstacle slides past the stern
+      if (e.closeCall && !e.closeAwarded && relZ > 1.6 && this.state === 'running') {
+        e.closeAwarded = true;
+        this.nearMisses++;
+        this._awardNearMiss();
       }
 
       if (Math.abs(relZ) < 1.4 && this.state === 'running') {
@@ -389,7 +585,7 @@ export class Game {
 
         if (e.kind === 'coin') {
           if (laneOk && Math.abs(boatY - e.obj.position.y) < 1.6) {
-            this.coins++;
+            this.coins += this.coinsMult;
             Audio.sfx('coin');
             if (this.coins % 10 === 0) hapticLight();
             this._burst(e.obj.position, 3, 0.3);
@@ -397,6 +593,23 @@ export class Game {
             this.pools.coin.push(e.obj);
             this.active.splice(i, 1);
             continue;
+          }
+        } else if (e.kind === 'magnet' || e.kind === 'shield' || e.kind === 'boost' || e.kind === 'gduck') {
+          // power-ups: generous pickup, any height
+          if (laneOk || (e.kind === 'boost' && Math.abs(e.obj.position.x - this.boat.position.x) < CONFIG.LANE_WIDTH * 0.8)) {
+            this._collectPowerup(e.kind);
+            this._burst(e.obj.position, 6, 0.5);
+            e.obj.visible = false;
+            this.pools[e.kind].push(e.obj);
+            this.active.splice(i, 1);
+            continue;
+          }
+        } else if (e.kind === 'marker') {
+          // checkpoint pass: celebratory chime only once
+          if (!e.passed) {
+            e.passed = true;
+            Audio.sfx('env');
+            this.ui.bonus(`${e.z} m`);
           }
         } else {
           let dodged = false;
@@ -408,16 +621,75 @@ export class Game {
           } else if (e.kind === 'bird') {
             if (this.diving) dodged = true;
           } else {
-            if (this.jumping && boatY > (e.kind === 'buoy' ? 2.2 : 0.9)) dodged = true;
+            // sticky clear: once above an obstacle during a jump, you've cleared it —
+            // the descent must not re-collide with what's already under the stern
+            const need = e.kind === 'buoy' ? 2.2 : 0.9;
+            if (this.jumping && boatY > need) e.cleared = true;
+            if (e.cleared) dodged = true;
+            else if (this.landGrace > 0 && e.kind !== 'buoy') dodged = true;
           }
           if (laneOk && !dodged) this._hit(e);
+          else if (laneOk && dodged) e.closeCall = true; // near-miss candidate
         }
       }
     }
   }
 
+  // tint the dive/shield bubble (it's a group wrapping the sphere mesh)
+  _setBubbleTint(color, opacity) {
+    for (const child of this.bubble.children) {
+      if (child.material && child.material.color) {
+        child.material.color.set(color);
+        child.material.opacity = opacity;
+      }
+    }
+  }
+
+  _awardNearMiss() {
+    this.slowmoT = CONFIG.NEAR_MISS_SLOWMO;
+    this.ui.bonus(`Close! +${CONFIG.NEAR_MISS_POINTS}`);
+    this.distance += CONFIG.NEAR_MISS_POINTS; // points ride on the distance score
+    Audio.sfx('swipe');
+    hapticLight();
+  }
+
+  _collectPowerup(kind) {
+    if (kind === 'magnet') {
+      this.magnetT = CONFIG.MAGNET_TIME;
+      this.ui.bonus('Coin Magnet!');
+      Audio.sfx('revive');
+    } else if (kind === 'shield') {
+      this.shieldOn = true;
+      this._setBubbleTint(0x7cd4ff, 0.32);
+      this.ui.bonus('Shield!');
+      Audio.sfx('heal');
+    } else if (kind === 'boost') {
+      this.boostT = CONFIG.BOOST_TIME;
+      this.ghost = Math.max(this.ghost, CONFIG.BOOST_TIME);
+      this.ui.bonus('Boost!');
+      Audio.sfx('jump');
+    } else if (kind === 'gduck') {
+      this.coins += CONFIG.GOLDEN_DUCK_COINS;
+      this.ui.bonus(`Golden duck +${CONFIG.GOLDEN_DUCK_COINS}!`);
+      Audio.sfx('newbest');
+      hapticSuccess();
+    }
+    hapticLight();
+  }
+
   _hit(e) {
     if (this.ghost > 0 || this.state !== 'running') return;
+    // shield absorbs one hit entirely
+    if (this.shieldOn) {
+      this.shieldOn = false;
+      this.bubble.visible = false;
+      this._setBubbleTint(0xbfefff, 0.28);
+      this.ghost = 1.0;
+      this.shake = 0.3;
+      Audio.sfx('dive');
+      hapticHit();
+      return;
+    }
     const idx = this.active.indexOf(e);
     if (idx >= 0) {
       e.obj.visible = false;
@@ -448,6 +720,7 @@ export class Game {
       if (this.jumpT >= 1) {
         this.jumping = false;
         this.jumpT = 0;
+        this.landGrace = 0.12; // brief post-landing grace: don't get hit by what you just cleared
         this.boat.position.y = 0;
         Audio.sfx('surface');
         this._burst(this.boat.position, 5, 0.6);
@@ -476,6 +749,14 @@ export class Game {
 
     const bob = this.diving ? 0 : Math.sin(performance.now() * 0.003) * 0.06;
     if (!this.jumping && !this.diving) this.boat.position.y = bob;
+    // shield bubble rides the boat outside of dives; dive animation owns it while diving
+    if (!this.diving) {
+      this.bubble.visible = this.shieldOn;
+      if (this.shieldOn) {
+        this.bubble.scale.setScalar(0.9 + Math.sin(performance.now() * 0.004) * 0.05);
+        this.bubble.position.y = 0.4;
+      }
+    }
     this.boat.rotation.z = Math.sin(performance.now() * 0.0022) * 0.05 + (targetX - this.boatX) * 0.08;
     this.boat.rotation.x = this.jumping ? -this.jumpT * 0.25 : (this.diving ? this.diveT * 0.2 : Math.sin(performance.now() * 0.0017) * 0.03);
 
@@ -507,36 +788,52 @@ export class Game {
     }
 
     if (this.state === 'running') {
-      this.speed = speedAt(this.distance);
-      this.distance += this.speed * dt;
+      if (this.slowmoT > 0) this.slowmoT -= dt;
+      const sdt = this.slowmoT > 0 ? dt * 0.6 : dt; // near-miss slow-motion blip
+      if (this.boostT > 0) this.boostT -= dt;
+      if (this.magnetT > 0) this.magnetT -= dt;
+
+      this.speed = speedAt(this.distance) * (this.boostT > 0 ? CONFIG.BOOST_MULT : 1);
+      this.distance += this.speed * sdt;
 
       if (this.recoveryLeft > 0) {
-        this.recoveryLeft -= dt;
+        this.recoveryLeft -= sdt;
         if (this.recoveryLeft <= 0 && this.hearts < CONFIG.MAX_HEARTS) {
           this.hearts = CONFIG.MAX_HEARTS;
           Audio.sfx('heal');
         }
       }
-      if (this.ghost > 0) this.ghost -= dt;
+      if (this.ghost > 0) this.ghost -= sdt;
+      if (this.landGrace > 0) this.landGrace -= sdt;
 
       this._spawnAhead();
-      this._updateEntities(dt);
-      this._updateBoat(dt);
-      this._updateFx(dt);
+      this._updateEntities(sdt);
+      this._updateBoat(sdt);
+      this._updateWake(sdt);
+      this._updateFx(sdt);
 
-      Audio.setEngineIntensity((this.speed - CONFIG.SPEED_START) / (CONFIG.SPEED_MAX - CONFIG.SPEED_START));
+      // biome side-effects: banner on change, frost boat trim, frost achievement
+      if (this.world.envIdx !== this._lastEnvIdx) {
+        this._lastEnvIdx = this.world.envIdx;
+        this.ui.showBanner(this.world.env.name);
+        if (this.world.env.key === 'frost') {
+          this.reachedFrost = true;
+          this.boat.userData.snowDust.visible = true;
+        } else {
+          this.boat.userData.snowDust.visible = false;
+        }
+      }
+
+      Audio.setEngineIntensity(Math.min(1, (this.speed - CONFIG.SPEED_START) / (CONFIG.SPEED_MAX - CONFIG.SPEED_START)));
 
       this.ui.setHud(this.hearts, this.recoveryLeft > 0, Math.floor(this.distance), this.coins);
     } else {
       this._updateBoat(dt);
       this._updateFx(dt);
+      this._updateWake(dt * 0.5);
     }
 
-    // river drifts on menu/game-over, freezes during pause
-    const worldSpeed = this.state === 'running' ? this.speed
-      : (this.state === 'paused' ? 0 : 2.5);
-    this.world.update(dt, worldSpeed, this.boatX);
-
+    // night run achievement flag
     let nightTarget = 0;
     const mode = this.profile.settings.daynight;
     if (mode === 'night') nightTarget = 1;
@@ -544,6 +841,12 @@ export class Game {
     else nightTarget = World.nightAmountFromClock();
     this.world.setDayNight(nightTarget, dt);
     Audio.setNight(nightTarget > 0.5);
+    this._nightRun = nightTarget > 0.5;
+
+    // river drifts on menu/game-over, freezes during pause
+    const worldSpeed = this.state === 'running' ? this.speed
+      : (this.state === 'paused' ? 0 : 2.5);
+    this.world.update(dt, worldSpeed, this.boatX);
 
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt * 1.4);

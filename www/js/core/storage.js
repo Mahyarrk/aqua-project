@@ -25,6 +25,10 @@ const DEFAULT_PROFILE = {
   bank: 0,            // coins stored across runs (for future shop + revive)
   runs: 0,
   totalCoins: 0,
+  streak: 0,          // consecutive days played
+  lastDay: '',        // date string of the last played day
+  missions: [],       // 3 active mission ids
+  achievements: [],   // unlocked achievement ids
   settings: {
     music: 70,
     sfx: 90,
@@ -94,6 +98,10 @@ export async function loadProfile() {
     runs: Number.isFinite(data.runs) ? data.runs : 0,
     totalCoins: Number.isFinite(data.totalCoins) ? data.totalCoins : 0,
     name: typeof data.name === 'string' ? data.name : '',
+    streak: Number.isFinite(data.streak) ? data.streak : 0,
+    lastDay: typeof data.lastDay === 'string' ? data.lastDay : '',
+    missions: Array.isArray(data.missions) ? data.missions : [],
+    achievements: Array.isArray(data.achievements) ? data.achievements : [],
   };
 }
 

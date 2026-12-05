@@ -16,10 +16,12 @@ const SCREENS = ['screen-onboard', 'screen-menu', 'screen-settings', 'screen-hud
 export class UI {
   constructor(profile, callbacks) {
     this.profile = profile;
-    this.cb = callbacks; // {startRun, resume, restart, quit, revive, pause, applySettings, setName, resetProfile}
+    this.cb = callbacks; // {startRun, resume, restart, quit, revive, pause, applySettings, setName, resetProfile, shareRun}
     this.toastTimer = null;
     this._confirmReset = false;
     this._lastHud = '';
+    this._bannerTimer = null;
+    this._bonusTimer = null;
     this._bind();
   }
 
@@ -142,12 +144,68 @@ export class UI {
     $('btn-revive').addEventListener('click', () => { Audio.sfx('click'); this.cb.revive(); });
     $('btn-again').addEventListener('click', () => { Audio.sfx('click'); this.cb.restart(); });
     $('btn-gmenu').addEventListener('click', () => { Audio.sfx('click'); this.cb.quit(); });
+    $('btn-share').addEventListener('click', () => { Audio.sfx('click'); this.cb.shareRun && this.cb.shareRun(); });
   }
 
   refreshMenu() {
     $('menu-profile').textContent = '\u2693 ' + (this.profile.name || 'Captain');
     $('menu-best').textContent = this.profile.bestScore;
     $('menu-bank').textContent = this.profile.bank;
+    // daily streak flame
+    const streak = $('menu-streak');
+    if (this.profile.streak >= 2) {
+      streak.hidden = false;
+      streak.textContent = `\ud83d\udd25 ${this.profile.streak}`;
+    } else streak.hidden = true;
+    // active missions line
+    const texts = (this.profile.missions || [])
+      .map(id => (CONFIG.MISSIONS.find(m => m.id === id) || {}).text || '')
+      .filter(Boolean);
+    $('menu-missions').textContent = texts.length ? '\ud83c\udfaf ' + texts.join(' \u00b7 ') : '';
+  }
+
+  // floating bonus text in the HUD (near-misses, power-ups, checkpoints)
+  bonus(text, ms = 1100) {
+    const el = $('hud-bonus');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove('pop');
+    void el.offsetWidth; // restart the animation
+    el.classList.add('pop');
+    clearTimeout(this._bonusTimer);
+    this._bonusTimer = setTimeout(() => el.classList.remove('pop'), ms);
+  }
+
+  // biome transition banner sliding in over the HUD
+  showBanner(text, ms = 2200) {
+    const el = $('hud-banner');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(this._bannerTimer);
+    this._bannerTimer = setTimeout(() => el.classList.remove('show'), ms);
+  }
+
+  shareSupported() {
+    return !!(navigator.canShare || navigator.share);
+  }
+
+  // share a screenshot of the best run (must be called from a user gesture)
+  async captureShare(game) {
+    try {
+      const dataUrl = game.captureFrame();
+      const blob = await (await fetch(dataUrl)).blob();
+      const file = new File([blob], 'aquarush-best.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'AquaRush', text: `New best: ${game.profile.bestScore} m!` });
+      } else if (navigator.share) {
+        await navigator.share({ title: 'AquaRush', text: `New best: ${game.profile.bestScore} m!` });
+      } else {
+        this.toast('Sharing not supported here');
+      }
+    } catch (e) {
+      if (e && e.name !== 'AbortError') this.toast('Could not share');
+    }
   }
 
   // re-read profile into all settings controls (after profile reset)
@@ -188,7 +246,7 @@ export class UI {
     if (!el.hidden) el.textContent = fps + ' fps';
   }
 
-  showGameOver(score, best, coins, newBest, reviveAvailable) {
+  showGameOver(score, best, coins, newBest, reviveAvailable, showShare) {
     $('over-score').textContent = score;
     $('over-best').textContent = best;
     $('over-coins').textContent = coins;
@@ -199,6 +257,8 @@ export class UI {
     btn.textContent = reviveAvailable
       ? `Revive \u00b7 ${CONFIG.REVIVE_COST} \ud83e\ude99`
       : `Need ${CONFIG.REVIVE_COST} \ud83e\ude99 to revive`;
+    const share = $('btn-share');
+    share.hidden = !(showShare && this.shareSupported());
   }
 
   showPauseStats(score, coins) {

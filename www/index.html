@@ -33,7 +33,10 @@
     <section id="screen-menu" class="screen hidden">
       <div class="menu-top">
         <div class="glass-chip" id="menu-profile">⚓ Captain</div>
-        <div class="glass-chip" id="menu-clock" aria-hidden="true"></div>
+        <div class="menu-top-right">
+          <div class="glass-chip" id="menu-streak" hidden>🔥 2</div>
+          <div class="glass-chip" id="menu-clock" aria-hidden="true"></div>
+        </div>
       </div>
       <div class="glass-panel menu-card">
         <div class="menu-logo">AQUA<span>RUSH</span></div>
@@ -47,6 +50,7 @@
             <span class="stat-value" id="menu-bank">0</span>
           </div>
         </div>
+        <div class="glass-chip menu-missions" id="menu-missions"></div>
         <button id="btn-play" class="btn btn-primary">▶ Play</button>
         <button id="btn-settings" class="btn btn-glass">Settings</button>
       </div>
@@ -106,6 +110,8 @@
 
     <!-- ======== IN-GAME HUD ======== -->
     <section id="screen-hud" class="screen hud hidden">
+      <div id="hud-banner" class="hud-banner"></div>
+      <div id="hud-bonus" class="hud-bonus"></div>
       <div class="hud-top">
         <div class="hud-left">
           <div class="glass-chip hud-chip" id="hud-hearts" aria-label="Hearts">
@@ -145,6 +151,7 @@
           <div class="glass-chip coin-chip">🪙 <b id="over-coins">0</b></div>
         </div>
         <div id="over-newbest" class="newbest hidden">New record!</div>
+        <button id="btn-share" class="btn btn-glass" hidden>📸 Share best run</button>
         <button id="btn-revive" class="btn btn-primary">Revive · 500 🪙</button>
         <button id="btn-again" class="btn btn-glass">Sail Again</button>
         <button id="btn-gmenu" class="btn btn-glass">Main Menu</button>

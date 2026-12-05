@@ -5,7 +5,7 @@
    ============================================================ */
 
 import * as THREE from '../vendor/three.module.js';
-import { coinFace, softDot } from './textures.js';
+import { coinFace, softDot, boostChevron, distanceMarker, duck } from './textures.js';
 
 /* ---------- shared materials ---------- */
 const _mats = new Map();
@@ -182,6 +182,20 @@ export function createBoat() {
   captain.position.set(0, 1.03, -0.95);
   boat.add(captain);
   boat.userData.captain = captain;
+
+  // snow dusting on decks (frost biome only — toggled by the game)
+  const snowDust = new THREE.Group();
+  const dustMat = toonMat(0xf7fbff);
+  const dustSpots = [[0, 0.88, 0.35, 0.34], [0, 0.66, -0.5, 0.3], [0.3, 1.04, -0.85, 0.2], [-0.3, 1.04, -0.85, 0.2]];
+  for (const [dx, dy, dz, r] of dustSpots) {
+    const d = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), dustMat);
+    d.scale.y = 0.35;
+    d.position.set(dx, dy, dz);
+    snowDust.add(d);
+  }
+  snowDust.visible = false;
+  boat.add(snowDust);
+  boat.userData.snowDust = snowDust;
 
   boat.userData.wobble = 0;
   return boat;
@@ -391,6 +405,94 @@ export function createSplashPool(count = 14) {
     pool.push({ sprite: s, life: 0, vel: new THREE.Vector3() });
   }
   return pool;
+}
+
+/* ============================================================
+   POWER-UPS & EXTRAS
+   magnet : horseshoe token, 8 s coin attraction
+   shield : cyan ring token, one-hit protection
+   boost  : river chevron pad, speed surge
+   gduck  : golden duck, big coin bonus on near pass
+   marker : checkpoint stone with distance plaque
+   ============================================================ */
+function tokenBase(spinMat, glowColor) {
+  const g = new THREE.Group();
+  g.userData.type = 'powerup';
+  g.userData.spin = 2.0 + Math.random();
+  return g;
+}
+
+export function createMagnet() {
+  const g = tokenBase();
+  const horseshoe = new THREE.Mesh(
+    new THREE.TorusGeometry(0.32, 0.11, 10, 20, Math.PI),
+    toonMat(0xe05555)
+  );
+  horseshoe.rotation.z = Math.PI; // opening faces down
+  g.add(horseshoe);
+  for (const sx of [-0.32, 0.32]) {
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.22), toonMat(0xf7f5ef));
+    tip.position.set(sx, -0.16, 0);
+    g.add(tip);
+  }
+  g.userData.kind = 'magnet';
+  return g;
+}
+
+export function createShieldToken() {
+  const g = tokenBase();
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.09, 10, 24), toonMat(0x7cd4ff));
+  g.add(ring);
+  const core = new THREE.Mesh(
+    new THREE.SphereGeometry(0.16, 12, 10),
+    toonMat(0xbfefff, { emissive: 0x7cd4ff, emissiveIntensity: 0.6 })
+  );
+  g.add(core);
+  g.userData.kind = 'shield';
+  return g;
+}
+
+export function createBoostPad() {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({
+    map: boostChevron(), transparent: true, opacity: 0.95, depthWrite: false,
+  });
+  const pad = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.6), mat);
+  pad.rotation.x = -Math.PI / 2;
+  pad.position.y = 0.06;
+  g.add(pad);
+  g.userData.type = 'powerup';
+  g.userData.kind = 'boost';
+  return g;
+}
+
+export function createGoldenDuck() {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: duck(), color: 0xffd166, transparent: true, depthWrite: false,
+  }));
+  s.scale.set(1.2, 1.2, 1);
+  const g = new THREE.Group();
+  s.position.y = 0.35;
+  g.add(s);
+  g.userData.type = 'powerup';
+  g.userData.kind = 'gduck';
+  return g;
+}
+
+export function createMarker(meters) {
+  const g = new THREE.Group();
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.3, 8), toonMat(0x6b7684));
+  post.position.y = 0.65;
+  g.add(post);
+  const plaque = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: distanceMarker(meters), transparent: true, depthWrite: false,
+  }));
+  plaque.scale.set(1.7, 0.85, 1);
+  plaque.position.y = 1.6;
+  g.add(plaque);
+  g.userData.type = 'marker';
+  g.userData.kind = 'marker';
+  return g;
 }
 
 /* ============================================================

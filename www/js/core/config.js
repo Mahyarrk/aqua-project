@@ -46,7 +46,7 @@ export const CONFIG = {
   // Quality presets (Low targets Android 9 midrangers at 60fps)
   QUALITY: {
     low:  { pixelRatio: 1.0, waterSegs: 24, fogNear: 30, fireflies: 0,  particles: 0.4, shadowMap: false, birds: 2, sceneryStep: 22, antialias: false },
-    med:  { pixelRatio: 1.5, waterSegs: 44, fogNear: 45, fireflies: 60, particles: 1.0, shadowMap: false, birds: 4, sceneryStep: 16, antialias: true  },
+    med:  { pixelRatio: 1.5, waterSegs: 44, fogNear: 38, fireflies: 60, particles: 1.0, shadowMap: false, birds: 4, sceneryStep: 12, antialias: true  },
     high: { pixelRatio: 2.0, waterSegs: 72, fogNear: 60, fireflies: 140, particles: 1.6, shadowMap: true,  birds: 6, sceneryStep: 11, antialias: true  },
   },
 
@@ -63,6 +63,32 @@ export const CONFIG = {
   // Gameplay constants
   FISH_JUMP_HEIGHT: 2.2,       // max height of leaping fish
   BIRD_HEIGHT: 2.9,            // flying height of bird hazards
+
+  // Power-ups & extras
+  MAGNET_TIME: 8.0,            // seconds of coin attraction
+  MAGNET_RANGE: 12.0,          // z-range of the magnet pull
+  BOOST_TIME: 2.0,             // seconds of speed surge
+  BOOST_MULT: 1.5,
+  NEAR_MISS_POINTS: 5,
+  NEAR_MISS_SLOWMO: 0.35,      // seconds of slow-motion blip
+  GOLDEN_DUCK_COINS: 50,
+  CHECKPOINT_EVERY: 500,       // meters between checkpoint stones
+  MISSION_REWARD: 100,
+  MISSIONS: [
+    { id: 'coins40', text: 'Collect 40 coins in one run', goal: 40 },
+    { id: 'dist1000', text: 'Sail 1000 m in one run', goal: 1000 },
+    { id: 'buoys10', text: 'Pass 10 buoys in one run', goal: 10 },
+    { id: 'nearmiss3', text: '3 near-misses in one run', goal: 3 },
+    { id: 'dist2000', text: 'Sail 2000 m in one run', goal: 2000 },
+  ],
+  ACHIEVEMENTS: [
+    { id: 'first_revive', text: 'Back from the Deep — first revive' },
+    { id: 'dist1000', text: 'Sailor — 1000 m in one run' },
+    { id: 'dist2500', text: 'Captain — 2500 m in one run' },
+    { id: 'bank2000', text: 'Treasury — 2000 coins banked' },
+    { id: 'night', text: 'Night Owl — a run under the stars' },
+    { id: 'frost', text: 'Meet the Snowman — reach Frost Peaks' },
+  ],
 };
 
 // Distance-based helpers ----------------------------------------
