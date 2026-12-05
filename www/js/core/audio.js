@@ -9,6 +9,7 @@
    ============================================================ */
 
 import { CONFIG } from './config.js';
+import { hapticLight } from './haptics.js';
 
 const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12); // midi -> Hz
 
@@ -194,7 +195,12 @@ class AudioEngine {
     while (this._nextPercAt < now + lookahead) {
       const t = this._nextPercAt;
       const s = Math.round(t / percStep) % 8;
-      if (s === 0 || s === 4) this._plop(t, 0.22);
+      if (s === 0 || s === 4) {
+        this._plop(t, 0.22);
+        // haptic tick locked to the downbeat (scheduled ahead — delay to beat time)
+        const delay = Math.max(0, (t - this.ctx.currentTime) * 1000);
+        setTimeout(() => hapticLight(), delay);
+      }
       else if (s === 2 || s === 6) this._snare(t);
       else this._hat(t);
       this._nextPercAt += percStep;

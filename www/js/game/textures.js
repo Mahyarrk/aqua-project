@@ -256,4 +256,55 @@ export function rainStreak() {
   return tex;
 }
 
+/* ---------- Boost pad chevron (river surface) ---------- */
+export function boostChevron() {
+  if (cache.has('boost')) return cache.get('boost');
+  const S = 128;
+  const c = makeCanvas(S, S);
+  const x = c.getContext('2d');
+  for (let i = 0; i < 2; i++) {
+    const y0 = 30 + i * 44;
+    x.beginPath();
+    x.moveTo(14, y0 + 34);
+    x.lineTo(S / 2, y0);
+    x.lineTo(S - 14, y0 + 34);
+    x.lineTo(S - 14, y0 + 52);
+    x.lineTo(S / 2, y0 + 18);
+    x.lineTo(14, y0 + 52);
+    x.closePath();
+    x.fillStyle = i === 0 ? 'rgba(124,255,158,0.95)' : 'rgba(124,255,158,0.6)';
+    x.fill();
+  }
+  const tex = finish(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  cache.set('boost', tex);
+  return tex;
+}
+
+/* ---------- Distance marker text (checkpoint stones) ---------- */
+export function distanceMarker(meters) {
+  const key = 'dist_' + meters;
+  if (cache.has(key)) return cache.get(key);
+  const W = 256, H = 128;
+  const c = makeCanvas(W, H);
+  const x = c.getContext('2d');
+  // rounded stone plaque
+  x.fillStyle = 'rgba(60,72,86,0.92)';
+  x.beginPath();
+  x.roundRect(8, 14, W - 16, H - 28, 26);
+  x.fill();
+  x.strokeStyle = '#c9d6e2';
+  x.lineWidth = 6;
+  x.stroke();
+  x.fillStyle = '#ffffff';
+  x.font = '900 58px system-ui, sans-serif';
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.fillText(meters + ' m', W / 2, H / 2 + 2);
+  const tex = finish(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  cache.set(key, tex);
+  return tex;
+}
+
 /* ---------- end textures ---------- */

@@ -40,4 +40,38 @@ assert.equal(runs, 1, 'one run counts once');
 revive = null; gameOver(70); // second death same coins: nothing re-banked
 assert.equal(bank, 70);
 
+// daily streak logic (mirrors game.js _rollDailyStreak)
+const DAY = 864e5;
+function rollStreak(lastDay, today = new Date()) {
+  if (lastDay === today.toDateString()) return { streak: null, mult: 1 };
+  const yest = new Date(today.getTime() - DAY).toDateString();
+  return { streak: lastDay === yest ? 2 : 1, mult: 2 };
+}
+const now = new Date();
+assert.deepEqual(rollStreak(now.toDateString(), now), { streak: null, mult: 1 }, 'same day: no reroll');
+assert.equal(rollStreak(new Date(now - DAY).toDateString(), now).streak, 2, 'yesterday: streak continues');
+assert.equal(rollStreak(new Date(now - 3 * DAY).toDateString(), now).streak, 1, 'gap: streak resets');
+assert.equal(rollStreak(new Date(now - DAY).toDateString(), now).mult, 2, 'streak run pays 2x');
+
+// mission rotation: 3 distinct ids from the pool
+const POOL = ['coins40', 'dist1000', 'buoys10', 'nearmiss3', 'dist2000'];
+function pick3() { const ids = [...POOL]; for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; } return ids.slice(0, 3); }
+for (let i = 0; i < 20; i++) {
+  const m = pick3();
+  assert.equal(m.length, 3);
+  assert.equal(new Set(m).size, 3, 'missions must be distinct');
+  m.forEach(id => assert.ok(POOL.includes(id)));
+}
+
+// mission completion: all 3 met -> reward
+function missionsDone(active, stats) {
+  return active.every(id => {
+    const m = { coins40: 40, dist1000: 1000, buoys10: 10, nearmiss3: 3, dist2000: 2000 }[id];
+    return (stats[id] || 0) >= m;
+  });
+}
+assert.equal(missionsDone(['coins40', 'nearmiss3'], { coins40: 40, nearmiss3: 3 }), true);
+assert.equal(missionsDone(['coins40', 'nearmiss3'], { coins40: 39, nearmiss3: 3 }), false);
+assert.equal(missionsDone(['dist2000'], { dist2000: 2000 }), true);
+
 console.log('logic tests: ALL PASS');

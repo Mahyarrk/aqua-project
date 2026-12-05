@@ -20,6 +20,7 @@ async function boot() {
   if (!profile) {
     profile = {
       name: '', bestScore: 0, bank: 0, runs: 0, totalCoins: 0,
+      streak: 0, lastDay: '', missions: [], achievements: [],
       settings: { music: 70, sfx: 90, haptics: true, quality: 'med', daynight: 'auto', sensitivity: 5, showFps: false },
     };
     await saveProfile(profile);
@@ -36,6 +37,7 @@ async function boot() {
     restart: () => game.start(),
     quit: () => game.quitToMenu(),
     revive: () => game.revive(),
+    shareRun: () => ui.captureShare(game),
     applySettings: (s) => {
       if (s.haptics !== undefined) setHapticsEnabled(s.haptics);
       if (s.sensitivity !== undefined) input.setSensitivity(s.sensitivity);
