@@ -11,7 +11,7 @@ import { CONFIG } from '../core/config.js';
 
 const $ = (id) => document.getElementById(id);
 
-const SCREENS = ['screen-onboard', 'screen-menu', 'screen-settings', 'screen-hud', 'screen-pause', 'screen-gameover'];
+const SCREENS = ['screen-onboard', 'screen-menu', 'screen-settings', 'screen-shop', 'screen-hud', 'screen-pause', 'screen-gameover'];
 
 export class UI {
   constructor(profile, callbacks) {
@@ -57,7 +57,11 @@ export class UI {
 
     // --- menu ---
     $('btn-play').addEventListener('click', () => { Audio.sfx('click'); hapticLight(); this.cb.startRun(); });
-    $('btn-settings').addEventListener('click', () => { Audio.sfx('click'); this.show('screen-settings'); });
+    $('btn-shop').addEventListener('click', () => { Audio.sfx('click'); this.renderShop(); this.show('screen-shop'); });
+    $('btn-settings').addEventListener('click', () => { Audio.sfx('click'); this.renderStats(); this.show('screen-settings'); });
+
+    // --- shop ---
+    $('shop-back').addEventListener('click', () => { Audio.sfx('click'); this.refreshMenu(); this.show('screen-menu'); });
 
     // --- settings ---
     $('set-back').addEventListener('click', () => {
@@ -145,6 +149,60 @@ export class UI {
     $('btn-again').addEventListener('click', () => { Audio.sfx('click'); this.cb.restart(); });
     $('btn-gmenu').addEventListener('click', () => { Audio.sfx('click'); this.cb.quit(); });
     $('btn-share').addEventListener('click', () => { Audio.sfx('click'); this.cb.shareRun && this.cb.shareRun(); });
+  }
+
+  // shop: rebuild rows from CONFIG.SHOP + profile upgrade levels
+  renderShop() {
+    $('shop-bank').textContent = this.profile.bank;
+    const box = $('shop-items');
+    box.innerHTML = '';
+    for (const item of CONFIG.SHOP) {
+      const lvl = this.profile.upgrades[item.id] || 0;
+      const maxed = lvl >= item.costs.length;
+      const cost = maxed ? null : item.costs[lvl];
+      const row = document.createElement('div');
+      row.className = 'shop-row';
+      const info = document.createElement('div');
+      info.className = 'shop-info';
+      info.innerHTML = `<div class="shop-name">${item.name} <span class="shop-lvl">${'★'.repeat(lvl)}${'☆'.repeat(item.costs.length - lvl)}</span></div><div class="shop-desc">${item.desc}</div>`;
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-glass shop-buy';
+      if (maxed) { btn.textContent = 'Maxed'; btn.disabled = true; }
+      else {
+        btn.textContent = `${cost} 🪙`;
+        btn.disabled = this.profile.bank < cost;
+        if (btn.disabled) btn.style.opacity = '0.45';
+        btn.addEventListener('click', () => { Audio.sfx('click'); this.cb.buy(item.id); });
+      }
+      row.append(info, btn);
+      box.append(row);
+    }
+  }
+
+  // lifetime stats readout inside the settings screen
+  renderStats() {
+    const p = this.profile;
+    const km = (p.totalDistance / 1000).toFixed(1);
+    const rows = [
+      ['Runs', p.runs],
+      ['Distance sailed', `${km} km`],
+      ['Coins banked (lifetime)', p.totalCoins],
+      ['Best daily streak', `🔥 ${p.bestStreakRun || 0}`],
+      ['Achievements', `${(p.achievements || []).length} / ${CONFIG.ACHIEVEMENTS.length}`],
+    ];
+    $('stats-box').innerHTML = rows.map(([k, v]) => `<div class="stat-line"><span>${k}</span><b>${v}</b></div>`).join('');
+  }
+
+  // rebuild heart spans to the (possibly upgraded) max
+  renderHearts(maxHearts) {
+    const box = $('hud-hearts');
+    box.innerHTML = '';
+    for (let i = 0; i < maxHearts; i++) {
+      const s = document.createElement('span');
+      s.className = 'heart heart-full';
+      s.textContent = '❤';
+      box.append(s);
+    }
   }
 
   refreshMenu() {

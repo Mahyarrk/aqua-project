@@ -65,7 +65,7 @@ export const CONFIG = {
   BIRD_HEIGHT: 2.9,            // flying height of bird hazards
 
   // Power-ups & extras
-  MAGNET_TIME: 8.0,            // seconds of coin attraction
+  MAGNET_TIME: 8.0,            // base seconds of coin attraction (shop adds +2/level)
   MAGNET_RANGE: 12.0,          // z-range of the magnet pull
   BOOST_TIME: 2.0,             // seconds of speed surge
   BOOST_MULT: 1.5,
@@ -74,6 +74,18 @@ export const CONFIG = {
   GOLDEN_DUCK_COINS: 50,
   CHECKPOINT_EVERY: 500,       // meters between checkpoint stones
   MISSION_REWARD: 100,
+
+  // Shop (costs per level; levels capped by array length)
+  SHOP: [
+    { id: 'magnet', name: 'Magnet Time', desc: '+2 s coin magnet per level', costs: [300, 600, 1000] },
+    { id: 'hearts', name: 'Third Heart', desc: 'Sail with 3 hearts', costs: [1500] },
+    { id: 'trail',  name: 'Wake Color', desc: 'Gold, cyan, pink wake', costs: [200, 400, 800] },
+  ],
+  TRAIL_COLORS: [0xeaf8ff, 0xffd166, 0x7cd4ff, 0xff6f91],
+
+  // River drift: gentle pseudo-curvature so the run never feels dead straight
+  DRIFT_AMPLITUDE: 2.6,        // camera lateral sway (world units)
+  DRIFT_ROLL: 0.05,            // camera roll (radians)
   MISSIONS: [
     { id: 'coins40', text: 'Collect 40 coins in one run', goal: 40 },
     { id: 'dist1000', text: 'Sail 1000 m in one run', goal: 1000 },

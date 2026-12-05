@@ -52,6 +52,7 @@
         </div>
         <div class="glass-chip menu-missions" id="menu-missions"></div>
         <button id="btn-play" class="btn btn-primary">▶ Play</button>
+        <button id="btn-shop" class="btn btn-glass">🪙 Shop</button>
         <button id="btn-settings" class="btn btn-glass">Settings</button>
       </div>
       <div class="menu-footer hint">swipe to steer • swipe up to jump • swipe down to bubble-dive</div>
@@ -64,6 +65,8 @@
           <button id="set-back" class="btn btn-round btn-glass" aria-label="Back">‹</button>
           <h2>Settings</h2>
         </div>
+
+        <div id="stats-box" class="stats-box"></div>
 
         <div class="set-row">
           <span class="set-label">🎵 Music</span>
@@ -105,6 +108,18 @@
           <span class="set-label">Danger zone</span>
           <button id="set-reset" class="btn btn-danger">Reset profile data</button>
         </div>
+      </div>
+    </section>
+
+    <!-- ======== SHOP ======== -->
+    <section id="screen-shop" class="screen hidden">
+      <div class="glass-panel settings-card">
+        <div class="settings-head">
+          <button id="shop-back" class="btn btn-round btn-glass" aria-label="Back">‹</button>
+          <h2>Shop</h2>
+        </div>
+        <div class="glass-chip shop-bank">🪙 <b id="shop-bank">0</b> in the bank</div>
+        <div id="shop-items"></div>
       </div>
     </section>
 
