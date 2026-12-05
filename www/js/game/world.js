@@ -17,6 +17,10 @@ const _C_GROUND = new THREE.Color(0x7fb98a);
 const _C_NIGHT_GROUND = new THREE.Color(0x1a2a3a);
 const _C_NIGHT_WATER = new THREE.Color(0x1a3a5a);
 const _C_NIGHT_FOG = new THREE.Color(0x0e1e33);
+const _TMP1 = new THREE.Color(); // reused: no per-frame allocations in setDayNight
+const _TMP2 = new THREE.Color();
+const _WHITE = new THREE.Color(0xffffff);
+const _C_DEEP = new THREE.Color(0x2a4a5a);
 
 export class World {
   constructor(renderer, qualityKey) {
@@ -46,6 +50,7 @@ export class World {
 
     this.envIdx = 0;
     this.env = CONFIG.ENVIRONMENTS[0];
+    this._sceneryKinds = Object.keys(this.scenery); // cached: no per-frame allocation
     this.dayNightMix = 0;
     this._lerp = null;
     this.travel = 0;
@@ -155,11 +160,18 @@ export class World {
     this.scene.add(this.water);
   }
 
-  // live wave displacement on the water mesh (med/high only — low stays flat)
+  // live wave displacement on the water mesh (med/high only — low stays flat).
+  // Perf: geometry updates run at half frame-rate (swells are slow — invisible
+  // difference), normals only every 8th frame on high; the scrolling normal
+  // map carries the surface shading everywhere else.
   _updateWaterWaves(dt) {
     if (this.Q.waterSegs <= 24) return;
-    const pos = this.waterGeo.attributes.position;
+    this._waveAcc = (this._waveAcc || 0) + dt;
+    if (this._waveAcc < 1 / 30) return; // 30 Hz wave update, time-compensated
+    const step = this._waveAcc;
+    this._waveAcc = 0;
     const t = performance.now() * 0.001;
+    const pos = this.waterGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i); // local z = world y after rotation
@@ -170,11 +182,11 @@ export class World {
       );
     }
     pos.needsUpdate = true;
-    // recompute normals so light glints off the swells (high: every frame, med: every 2nd)
-    if (this.Q.waterSegs >= 72) this.waterGeo.computeVertexNormals();
-    else if (this.Q.waterSegs > 24) {
+    // normals: high recomputes rarely (lighting drift is unnoticeable at this
+    // scale); med relies on the animating normal map instead
+    if (this.Q.waterSegs >= 72) {
       this._waveFrame = (this._waveFrame || 0) + 1;
-      if (this._waveFrame % 2 === 0) this.waterGeo.computeVertexNormals();
+      if (this._waveFrame % 8 === 0) this.waterGeo.computeVertexNormals();
     }
   }
 
@@ -876,8 +888,8 @@ export class World {
     this.bankMatR.color.copy(l.grass);
     this.skyMat.map = skyGradient(l.sky.getHex(), l.fog.getHex(), 0xf0fdfc);
     this.skyMat.needsUpdate = true;
-    this.mtnMatFar.color.copy(l.sky).lerp(new THREE.Color(0xffffff), 0.25);
-    this.mtnMatNear.color.copy(l.sky).lerp(new THREE.Color(0x2a4a5a), 0.2);
+    this.mtnMatFar.color.copy(l.sky).lerp(_WHITE, 0.25);
+    this.mtnMatNear.color.copy(l.sky).lerp(_C_DEEP, 0.2);
     const tintFoliage = (slot, kind) => {
       slot.obj.traverse(o => {
         if (!o.isMesh) return;
@@ -916,7 +928,7 @@ export class World {
     if (this._skyDayTex !== this.skyMat.map || !this._skyNightTex) {
       this._skyDayTex = this.skyMat.map;
       const env = this.env;
-      const nightMid = new THREE.Color(env.fog).multiplyScalar(0.16).add(new THREE.Color(0x101a30));
+      const nightMid = _TMP1.set(env.fog).multiplyScalar(0.16).add(_TMP2.set(0x101a30));
       this._skyNightTex = skyGradient(
         0x060b18,                                  // deep space top
         nightMid.getHex(),                          // env-tinted horizon
@@ -934,8 +946,8 @@ export class World {
     if (this.onNightGlow) this.onNightGlow(n);
 
     if (!this._lerp) {
-      this.waterMat.color.copy(new THREE.Color(this.env.water)).lerp(_C_NIGHT_WATER, n * 0.55);
-      this.scene.fog.color.copy(new THREE.Color(this.env.fog)).lerp(_C_NIGHT_FOG, n * 0.7);
+      this.waterMat.color.copy(this.env._waterC || (this.env._waterC = new THREE.Color(this.env.water))).lerp(_C_NIGHT_WATER, n * 0.55);
+      this.scene.fog.color.copy(this.env._fogC || (this.env._fogC = new THREE.Color(this.env.fog))).lerp(_C_NIGHT_FOG, n * 0.7);
     }
 
     const now = performance.now() * 0.004;
@@ -965,7 +977,7 @@ export class World {
       this._sceneryNextZ += this.Q.sceneryStep;
     }
 
-    for (const kind of Object.keys(this.scenery)) {
+    for (const kind of this._sceneryKinds) {
       for (const s of this.scenery[kind]) {
         if (!s.active) continue;
         // s.z stores the world-ahead distance; river z = travel - s.z (negative ahead)
