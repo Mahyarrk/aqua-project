@@ -268,9 +268,7 @@ class AudioEngine {
 
   _snare(t) {
     const len = 0.14;
-    const buf = this.ctx.createBuffer(1, Math.max(1, Math.floor(this.ctx.sampleRate * len)), this.ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 1.6);
+    const buf = this._noiseBuf('s', len, (d, n) => { for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 1.6); });
     const src = this.ctx.createBufferSource();
     const f = this.ctx.createBiquadFilter();
     const g = this.ctx.createGain();
@@ -284,10 +282,7 @@ class AudioEngine {
   }
 
   _hat(t) {
-    const len = 0.045;
-    const buf = this.ctx.createBuffer(1, Math.max(1, Math.floor(this.ctx.sampleRate * len)), this.ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+    const buf = this._noiseBuf('h', 0.045, (d, n) => { for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n); });
     const src = this.ctx.createBufferSource();
     const f = this.ctx.createBiquadFilter();
     const g = this.ctx.createGain();
@@ -300,10 +295,7 @@ class AudioEngine {
   }
 
   _shaker(t) {
-    const len = 0.08;
-    const buf = this.ctx.createBuffer(1, Math.max(1, Math.floor(this.ctx.sampleRate * len)), this.ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+    const buf = this._noiseBuf('h', 0.08, (d, n) => { for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n); });
     const src = this.ctx.createBufferSource();
     const f = this.ctx.createBiquadFilter();
     const g = this.ctx.createGain();
@@ -312,6 +304,17 @@ class AudioEngine {
     src.buffer = buf;
     src.connect(f); f.connect(g); g.connect(this.musicBus);
     src.start(t);
+  }
+
+  // noise buffers are allocated once per (type, length) and reused — no per-hit GC
+  _noiseBuf(type, dur, fill) {
+    this._noiseCache = this._noiseCache || {};
+    const key = type;
+    if (this._noiseCache[key]) return this._noiseCache[key];
+    const buf = this.ctx.createBuffer(1, Math.max(1, Math.floor(this.ctx.sampleRate * dur)), this.ctx.sampleRate);
+    fill(buf.getChannelData(0), buf.length);
+    this._noiseCache[key] = buf;
+    return buf;
   }
 
   // ---------------- ENGINE (boat putter) ----------------
