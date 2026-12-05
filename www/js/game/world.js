@@ -8,7 +8,8 @@
 
 import * as THREE from '../vendor/three.module.js';
 import { CONFIG, envIndexAt } from '../core/config.js';
-import { waterNormal, skyGradient, cloud, duck, softDot } from './textures.js';
+import { NightGlow } from './entities.js';
+import { waterNormal, skyGradient, cloud, duck, softDot, balloon, rainStreak } from './textures.js';
 
 const _C_DAY = new THREE.Color(0xcfeffd);
 const _C_NIGHT_HEMI = new THREE.Color(0x2a3f66);
@@ -40,6 +41,8 @@ export class World {
     this.buildClouds();
     this.buildFireflies();
     this.buildButterflies();
+    this.buildBalloon();
+    this.buildWeather();
 
     this.envIdx = 0;
     this.env = CONFIG.ENVIRONMENTS[0];
@@ -356,9 +359,187 @@ export class World {
     return g;
   }
 
+  /* ---------- landmark & biome makers (all procedural) ---------- */
+
+  makeHut() {
+    const g = new THREE.Group();
+    const walls = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.1, 1.4), this.toonMat(0xd9c49a));
+    walls.position.y = 0.55;
+    g.add(walls);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.35, 0.8, 4), this.toonMat(0xa0522d));
+    roof.position.y = 1.5;
+    roof.rotation.y = Math.PI / 4;
+    g.add(roof);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.7, 0.06), this.toonMat(0x6b4423));
+    door.position.set(0, 0.35, 0.71);
+    g.add(door);
+    // warm window glow at night
+    const winMat = this.toonMat(0xffe9b0, { emissive: 0xffb347, emissiveIntensity: 0 });
+    NightGlow.registerMat(winMat, 0, 1.4);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.05), winMat);
+    win.position.set(0.45, 0.65, 0.71);
+    g.add(win);
+    return g;
+  }
+
+  makeWindmill() {
+    const g = new THREE.Group();
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.8, 3.2, 8), this.toonMat(0xe8dcc0));
+    tower.position.y = 1.6;
+    g.add(tower);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.6, 8), this.toonMat(0x8a5a3b));
+    cap.position.y = 3.45;
+    g.add(cap);
+    const blades = new THREE.Group();
+    const bladeMat = this.toonMat(0xf7f2e7);
+    for (let i = 0; i < 4; i++) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.7, 0.05), bladeMat);
+      b.position.y = 0.85;
+      const arm = new THREE.Group();
+      arm.rotation.z = (i * Math.PI) / 2;
+      arm.add(b);
+      blades.add(arm);
+    }
+    blades.position.set(0, 3.3, 0.55);
+    g.add(blades);
+    g.userData.blades = blades;
+    return g;
+  }
+
+  makeLighthouse() {
+    const g = new THREE.Group();
+    // red/white banded tower
+    for (let i = 0; i < 4; i++) {
+      const band = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.55 - i * 0.07, 0.62 - i * 0.07, 0.85, 12),
+        this.toonMat(i % 2 === 0 ? 0xe05555 : 0xf7f5ef)
+      );
+      band.position.y = 0.42 + i * 0.85;
+      g.add(band);
+    }
+    const lampMat = this.toonMat(0xfff3c9, { emissive: 0xffc966, emissiveIntensity: 0.4 });
+    NightGlow.registerMat(lampMat, 0.4, 3.2);
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.4, 10), lampMat);
+    lamp.position.y = 3.75;
+    g.add(lamp);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.45, 10), this.toonMat(0x2b3a55));
+    roof.position.y = 4.15;
+    g.add(roof);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softDot('#ffe2a8'), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+    halo.scale.set(3.5, 3.5, 1);
+    halo.position.y = 3.75;
+    g.add(halo);
+    NightGlow.registerSprite(halo, 0.85);
+    return g;
+  }
+
+  makeFern() {
+    const g = new THREE.Group();
+    const n = 5 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      const frond = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.9 + Math.random() * 0.4, 5), this.toonMat(0x2fae4f));
+      const a = (i / n) * Math.PI * 2;
+      frond.position.set(Math.cos(a) * 0.18, 0.42, Math.sin(a) * 0.18);
+      frond.rotation.set(Math.sin(a) * 0.85, 0, -Math.cos(a) * 0.85);
+      g.add(frond);
+    }
+    return g;
+  }
+
+  makeMushroom() {
+    const g = new THREE.Group();
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.35, 8), this.toonMat(0xf7f2e7));
+    stem.position.y = 0.17;
+    g.add(stem);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2), this.toonMat(0xe05555));
+    cap.position.y = 0.33;
+    g.add(cap);
+    for (let i = 0; i < 3; i++) {
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), this.toonMat(0xffffff));
+      const a = Math.random() * Math.PI * 2;
+      dot.position.set(Math.cos(a) * 0.13, 0.42 + Math.random() * 0.06, Math.sin(a) * 0.13);
+      g.add(dot);
+    }
+    return g;
+  }
+
+  makeStones() {
+    const g = new THREE.Group();
+    const n = 2 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < n; i++) {
+      const r = 0.22 + Math.random() * 0.3;
+      const st = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), this.toonMat(0x8d99a6));
+      st.scale.y = 0.7;
+      st.position.set((Math.random() - 0.5) * 0.7, r * 0.45, (Math.random() - 0.5) * 0.7);
+      st.rotation.y = Math.random() * Math.PI;
+      g.add(st);
+    }
+    return g;
+  }
+
+  makeSnowman() {
+    const g = new THREE.Group();
+    const bottom = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), this.toonMat(0xf7fbff));
+    bottom.position.y = 0.26;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), this.toonMat(0xf7fbff));
+    head.position.y = 0.68;
+    g.add(bottom, head);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.18, 6), this.toonMat(0xff9f43));
+    nose.rotation.x = Math.PI / 2;
+    nose.position.set(0, 0.7, -0.24);
+    g.add(nose);
+    for (const sx of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 6), this.toonMat(0x1b2a38));
+      eye.position.set(sx * 0.06, 0.74, -0.18);
+      g.add(eye);
+    }
+    // scarf
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.045, 6, 14), this.toonMat(0xff6f91));
+    scarf.rotation.x = Math.PI / 2;
+    scarf.position.y = 0.52;
+    g.add(scarf);
+    return g;
+  }
+
+  makeCampfire() {
+    const g = new THREE.Group();
+    const logMat = this.toonMat(0x6b4423);
+    for (const rz of [-0.6, 0.6]) {
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.7, 7), logMat);
+      log.rotation.z = Math.PI / 2;
+      log.rotation.y = rz;
+      log.position.y = 0.07;
+      g.add(log);
+    }
+    // flame always visible; ember halo joins the night-glow registry
+    const flame = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softDot('#ffb14e'), transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+    flame.scale.set(0.7, 0.9, 1);
+    flame.position.y = 0.42;
+    g.add(flame);
+    g.userData.flame = flame;
+    const ember = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softDot('#ffdf9e'), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+    ember.scale.set(1.8, 1.8, 1);
+    ember.position.y = 0.5;
+    g.add(ember);
+    NightGlow.registerSprite(ember, 0.6);
+    return g;
+  }
+
   buildSceneryPools() {
-    this.scenery = { trees: [], pines: [], bushes: [], reeds: [], lilies: [], ducks: [], turtles: [], bunnies: [], flowers: [] };
-    const spawnCounts = { trees: 22, pines: 22, bushes: 20, reeds: 16, lilies: 10, ducks: 6, turtles: 6, bunnies: 8, flowers: 22 };
+    this.scenery = {
+      trees: [], pines: [], bushes: [], reeds: [], lilies: [], ducks: [], turtles: [], bunnies: [], flowers: [],
+      ferns: [], mushrooms: [], huts: [], windmills: [], lighthouses: [], stones: [], snowmen: [], campfires: [],
+    };
+    const spawnCounts = {
+      trees: 22, pines: 22, bushes: 20, reeds: 16, lilies: 10, ducks: 6, turtles: 6, bunnies: 8, flowers: 22,
+      ferns: 16, mushrooms: 10, huts: 5, windmills: 2, lighthouses: 1, stones: 12, snowmen: 3, campfires: 5,
+    };
     const makers = {
       trees: () => this.makeTree(),
       pines: () => this.makePine(),
@@ -369,6 +550,14 @@ export class World {
       turtles: () => this.makeTurtle(),
       bunnies: () => this.makeBunny(),
       flowers: () => this.makeFlower(),
+      ferns: () => this.makeFern(),
+      mushrooms: () => this.makeMushroom(),
+      huts: () => this.makeHut(),
+      windmills: () => this.makeWindmill(),
+      lighthouses: () => this.makeLighthouse(),
+      stones: () => this.makeStones(),
+      snowmen: () => this.makeSnowman(),
+      campfires: () => this.makeCampfire(),
     };
     for (const kind of Object.keys(spawnCounts)) {
       for (let i = 0; i < spawnCounts[kind]; i++) {
@@ -417,11 +606,24 @@ export class World {
     place('pines', Math.random() < 0.7 ? 1 : 0, CONFIG.RIVER_HALF + 3.5, CONFIG.RIVER_HALF + 15);
     place('bushes', Math.random() < 0.75 ? 2 : 1, CONFIG.RIVER_HALF + 2.4, CONFIG.RIVER_HALF + 10);
     place('reeds', Math.random() < 0.6 ? 2 : 1, CONFIG.RIVER_HALF + 0.6, CONFIG.RIVER_HALF + 2.2);
-    place('lilies', Math.random() < 0.5 ? 1 : 0, 0, 0);
+    place('lilies', q.key === 'frost' ? 0 : (Math.random() < 0.5 ? 1 : 0), 0, 0);
     place('ducks', Math.random() < 0.16 ? 1 : 0, 0, 0);
     place('turtles', Math.random() < 0.14 ? 1 : 0, 0, 0);
     place('bunnies', Math.random() < 0.18 ? 1 : 0, CONFIG.RIVER_HALF + 2.8, CONFIG.RIVER_HALF + 8);
     place('flowers', q.flower ? (Math.random() < 0.7 ? 2 : 1) : 0, CONFIG.RIVER_HALF + 2.2, CONFIG.RIVER_HALF + 7);
+
+    // biome extras: each environment brings its own landmarks & flora
+    const R = CONFIG.RIVER_HALF;
+    const k = q.key;
+    const maybe = (p) => (Math.random() < p ? 1 : 0);
+    place('ferns', k === 'jungle' ? (Math.random() < 0.8 ? 2 : 1) : 0, R + 1.2, R + 6);
+    place('mushrooms', k === 'jungle' ? maybe(0.45) : 0, R + 2, R + 7);
+    place('huts', (k === 'meadow' || k === 'sunset') ? maybe(0.10) : 0, R + 12, R + 24);
+    place('windmills', k === 'meadow' ? maybe(0.05) : 0, R + 16, R + 28);
+    place('lighthouses', k === 'sunset' ? maybe(0.035) : 0, R + 14, R + 22);
+    place('stones', (k === 'frost' || k === 'sunset') ? maybe(0.5) : 0, R + 1.5, R + 8);
+    place('snowmen', k === 'frost' ? maybe(0.09) : 0, R + 3, R + 10);
+    place('campfires', k === 'twilight' ? maybe(0.16) : 0, R + 2.5, R + 7);
   }
 
   buildClouds() {
@@ -521,10 +723,80 @@ export class World {
     }
   }
 
+  /* ---------- hot-air balloon: one slow drifting landmark ---------- */
+  buildBalloon() {
+    this.balloon = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: balloon(), transparent: true, depthWrite: false, fog: false, opacity: 0.95,
+    }));
+    const sc = 9;
+    this.balloon.scale.set(sc, sc * 1.5, 1);
+    this.balloon.position.set(40, 26, -150);
+    this.scene.add(this.balloon);
+  }
+
+  /* ---------- weather: rain in the marsh, snow in the peaks ---------- */
+  buildWeather() {
+    const N = 240;
+    const geo = new THREE.BufferGeometry();
+    this._weatherPos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      this._weatherPos[i * 3] = (Math.random() - 0.5) * 70;
+      this._weatherPos[i * 3 + 1] = Math.random() * 26;
+      this._weatherPos[i * 3 + 2] = 20 - Math.random() * 180;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(this._weatherPos, 3));
+    this.weatherMat = new THREE.PointsMaterial({
+      map: rainStreak(), size: 1.1, transparent: true, opacity: 0, depthWrite: false, color: 0xbfdcff,
+    });
+    this.weather = new THREE.Points(geo, this.weatherMat);
+    this.weather.visible = false;
+    this.scene.add(this.weather);
+    this.weatherMode = null;   // null | 'rain' | 'snow'
+    this.weatherMix = 0;
+  }
+
+  _setWeatherMode(mode) {
+    if (this.weatherMode === mode) return;
+    this.weatherMode = mode;
+    if (mode === 'snow') {
+      this.weatherMat.map = softDot('#ffffff', false);
+      this.weatherMat.size = 0.55;
+      this.weatherMat.color.set(0xffffff);
+    } else {
+      this.weatherMat.map = rainStreak();
+      this.weatherMat.size = 1.1;
+      this.weatherMat.color.set(0xbfdcff);
+    }
+  }
+
+  _updateWeather(dt) {
+    const target = this.weatherMode ? 0.75 : 0;
+    this.weatherMix += (target - this.weatherMix) * Math.min(1, dt * 1.5);
+    this.weatherMat.opacity = this.weatherMix;
+    this.weather.visible = this.weatherMix > 0.02;
+    if (!this.weather.visible) return;
+    const fall = this.weatherMode === 'snow' ? 3.2 : 22;
+    const drift = this.weatherMode === 'snow' ? 0.8 : 0.15;
+    const pos = this._weatherPos;
+    for (let i = 0; i < pos.length; i += 3) {
+      pos[i + 1] -= fall * dt * (0.8 + (i % 7) / 14);
+      pos[i] += Math.sin(this.travel * 0.5 + i) * drift * dt;
+      if (pos[i + 1] < 0) {
+        pos[i + 1] = 24 + Math.random() * 4;
+        pos[i] = (Math.random() - 0.5) * 70;
+      }
+    }
+    this.weather.geometry.attributes.position.needsUpdate = true;
+  }
+
   applyEnvironment(idx, instant = false) {
     this.envIdx = idx;
     const env = CONFIG.ENVIRONMENTS[idx % CONFIG.ENVIRONMENTS.length];
     this.env = env;
+    // weather follows the biome: rain in the marsh, snow in the peaks
+    // (disabled on the low quality preset)
+    this._setWeatherMode(this.Q.fireflies === 0 ? null
+      : env.key === 'twilight' ? 'rain' : env.key === 'frost' ? 'snow' : null);
     this._lerp = {
       water: new THREE.Color(env.water),
       grass: new THREE.Color(env.grass),
@@ -647,9 +919,25 @@ export class World {
           if (kind === 'bunnies') {
             s.obj.position.y = 0.12 + Math.abs(Math.sin(this.travel * 1.4 + s.seed)) * 0.08;
           }
+          if (kind === 'windmills' && s.obj.userData.blades) {
+            s.obj.userData.blades.rotation.z += dt * 1.8;
+          }
+          if (kind === 'campfires' && s.obj.userData.flame) {
+            const fl = s.obj.userData.flame;
+            const flick = 0.75 + Math.sin(performance.now() * 0.011 + s.seed * 9) * 0.18 + Math.random() * 0.06;
+            fl.scale.set(0.6 * flick, 0.85 * flick, 1);
+          }
         }
       }
     }
+
+    // hot-air balloon drifts across the sky by day (dimmed in rain/snow)
+    const b = this.balloon;
+    b.position.x += dt * 1.1;
+    if (b.position.x > 85) b.position.x = -85;
+    b.material.opacity = 0.95 * (1 - this.dayNightMix) * (this.weatherMix > 0.3 ? 0.4 : 1);
+
+    this._updateWeather(dt);
 
     for (const m of this.mtnFar) {
       m.obj.position.z += speed * dt * m.parallax;

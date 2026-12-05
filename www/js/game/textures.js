@@ -208,4 +208,52 @@ export function duck() {
   return tex;
 }
 
+/* ---------- Hot-air balloon sprite (drifting landmark) ---------- */
+export function balloon() {
+  if (cache.has('balloon')) return cache.get('balloon');
+  const W = 128, H = 192;
+  const c = makeCanvas(W, H);
+  const x = c.getContext('2d');
+  // envelope: vertical stripes in a rounded teardrop
+  const stripes = ['#ff8fa8', '#ffd166', '#7cd4ff', '#ff8fa8', '#ffd166', '#7cd4ff'];
+  const sw = W / stripes.length;
+  x.beginPath();
+  x.moveTo(W / 2, 4);
+  x.bezierCurveTo(W + 6, 10, W + 6, 96, W / 2, 118);
+  x.bezierCurveTo(-6, 96, -6, 10, W / 2, 4);
+  x.save();
+  x.clip();
+  for (let i = 0; i < stripes.length; i++) { x.fillStyle = stripes[i]; x.fillRect(i * sw, 0, sw + 1, 130); }
+  x.restore();
+  // ropes + basket
+  x.strokeStyle = '#8a5a3b'; x.lineWidth = 3;
+  x.beginPath();
+  x.moveTo(W/2 - 18, 112); x.lineTo(W/2 - 12, 138);
+  x.moveTo(W/2 + 18, 112); x.lineTo(W/2 + 12, 138);
+  x.stroke();
+  x.fillStyle = '#9a6238';
+  x.fillRect(W/2 - 16, 138, 32, 24);
+  const tex = finish(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  cache.set('balloon', tex);
+  return tex;
+}
+
+/* ---------- Rain streak sprite (weather) ---------- */
+export function rainStreak() {
+  if (cache.has('rain')) return cache.get('rain');
+  const W = 8, H = 40;
+  const c = makeCanvas(W, H);
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, 'rgba(190,220,255,0)');
+  g.addColorStop(0.4, 'rgba(190,220,255,0.9)');
+  g.addColorStop(1, 'rgba(190,220,255,0)');
+  x.fillStyle = g;
+  x.fillRect(3, 0, 2.5, H);
+  const tex = finish(c);
+  cache.set('rain', tex);
+  return tex;
+}
+
 /* ---------- end textures ---------- */
