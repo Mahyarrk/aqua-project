@@ -130,11 +130,61 @@ export class Game {
     this.reset();
     this.state = 'running';
     this._rollDailyStreak();
+    this._applyUpgrades();
+    this._spawnGhost();
+    this.runTime = 0;
+    this._laneLog = [{ t: 0, lane: this.lane }];
     Audio.startMusic();
     Audio.startEngine();
     this.ui.show('screen-hud');
     this._clock.getDelta();
     if (!this._raf) this._raf = requestAnimationFrame(this._loop);
+  }
+
+  // shop upgrades: magnet duration, max hearts, wake color
+  _applyUpgrades() {
+    const u = this.profile.upgrades || { magnet: 0, hearts: 0, trail: 0 };
+    this.magnetDuration = CONFIG.MAGNET_TIME + u.magnet * 2;
+    this.maxHearts = CONFIG.MAX_HEARTS + u.hearts;
+    this.hearts = this.maxHearts;
+    const trailColor = CONFIG.TRAIL_COLORS[u.trail % CONFIG.TRAIL_COLORS.length];
+    for (const w of this.wake) w.sprite.material.color.set(trailColor);
+    this.ui.renderHearts(this.maxHearts);
+  }
+
+  // ghost rival: translucent boat replays the best run's lane log
+  _spawnGhost() {
+    const log = this.profile.ghostRun;
+    if (!log || log.length < 2) { if (this.ghostBoat) this.ghostBoat.visible = false; return; }
+    if (!this.ghostBoat) {
+      this.ghostBoat = createBoat();
+      this.ghostBoat.traverse((o) => {
+        if (o.isMesh || o.isSprite) {
+          o.material = o.material.clone();
+          o.material.transparent = true;
+          o.material.opacity = 0.28;
+          o.material.depthWrite = false;
+        }
+      });
+      for (const s of this.ghostBoat.userData.smoke) s.visible = false;
+      this.scene.add(this.ghostBoat);
+    }
+    this.ghostBoat.visible = true;
+    this._ghostLog = log;
+    this._ghostIdx = 0;
+  }
+
+  _updateGhost(dt) {
+    if (!this.ghostBoat || !this.ghostBoat.visible) return;
+    this.runTime += dt;
+    const log = this._ghostLog;
+    if (this.runTime >= log[log.length - 1].t) { this.ghostBoat.visible = false; return; }
+    while (this._ghostIdx < log.length - 2 && log[this._ghostIdx + 1].t <= this.runTime) this._ghostIdx++;
+    const a = log[this._ghostIdx], b = log[Math.min(this._ghostIdx + 1, log.length - 1)];
+    const span = Math.max(0.001, b.t - a.t);
+    const f = Math.max(0, Math.min(1, (this.runTime - a.t) / span));
+    const laneX = LANE_X(a.lane) + (LANE_X(b.lane) - LANE_X(a.lane)) * f;
+    this.ghostBoat.position.set(laneX, Math.sin(performance.now() * 0.003) * 0.05, 2.3);
   }
 
   // daily streak: first run of a day continues/starts the streak and doubles coins
@@ -220,6 +270,13 @@ export class Game {
       this.profile.bestScore = score;
       Audio.sfx('newbest');
       hapticSuccess();
+    }
+
+    // bank the run: distance into lifetime stats, ghost log on a new best
+    this.profile.totalDistance += score;
+    this.profile.bestStreakRun = Math.max(this.profile.bestStreakRun || 0, this.profile.streak || 0);
+    if (wasBest && this._laneLog && this._laneLog.length > 2) {
+      this.profile.ghostRun = this._laneLog;
     }
 
     const canRevive = !this.revivedThisRun && this.profile.bank >= CONFIG.REVIVE_COST;
@@ -439,6 +496,7 @@ export class Game {
       const next = Math.max(0, Math.min(CONFIG.LANES - 1, this.lane + (a === 'left' ? -1 : 1)));
       if (next !== this.lane) {
         this.lane = next;
+        this._laneLog && this._laneLog.push({ t: +this.runTime.toFixed(2), lane: this.lane });
         Audio.sfx('swipe');
         hapticLight();
       }
@@ -655,19 +713,19 @@ export class Game {
 
   _collectPowerup(kind) {
     if (kind === 'magnet') {
-      this.magnetT = CONFIG.MAGNET_TIME;
+      this.magnetT = this.magnetDuration || CONFIG.MAGNET_TIME;
       this.ui.bonus('Coin Magnet!');
-      Audio.sfx('revive');
+      Audio.sfx('magnet');
     } else if (kind === 'shield') {
       this.shieldOn = true;
       this._setBubbleTint(0x7cd4ff, 0.32);
       this.ui.bonus('Shield!');
-      Audio.sfx('heal');
+      Audio.sfx('shieldup');
     } else if (kind === 'boost') {
       this.boostT = CONFIG.BOOST_TIME;
       this.ghost = Math.max(this.ghost, CONFIG.BOOST_TIME);
       this.ui.bonus('Boost!');
-      Audio.sfx('jump');
+      Audio.sfx('boostup');
     } else if (kind === 'gduck') {
       this.coins += CONFIG.GOLDEN_DUCK_COINS;
       this.ui.bonus(`Golden duck +${CONFIG.GOLDEN_DUCK_COINS}!`);
@@ -810,7 +868,24 @@ export class Game {
       this._updateEntities(sdt);
       this._updateBoat(sdt);
       this._updateWake(sdt);
+      this._updateGhost(sdt);
       this._updateFx(sdt);
+
+      // sample the lane log every 0.5 s so the ghost stays smooth between turns
+      this._laneLogTimer = (this._laneLogTimer || 0) - sdt;
+      if (this._laneLogTimer <= 0) {
+        this._laneLogTimer = 0.5;
+        this._laneLog && this._laneLog.length < 4000 && this._laneLog.push({ t: +this.runTime.toFixed(2), lane: this.lane });
+      }
+
+      // heart recovery restores to the upgraded max
+      if (this.recoveryLeft > 0) {
+        this.recoveryLeft -= sdt;
+        if (this.recoveryLeft <= 0 && this.hearts < this.maxHearts) {
+          this.hearts = this.maxHearts;
+          Audio.sfx('heal');
+        }
+      }
 
       // biome side-effects: banner on change, frost boat trim, frost achievement
       if (this.world.envIdx !== this._lastEnvIdx) {
@@ -848,14 +923,22 @@ export class Game {
       : (this.state === 'paused' ? 0 : 2.5);
     this.world.update(dt, worldSpeed, this.boatX);
 
+    // pseudo-curvature: the camera sways and rolls with the river's drift,
+    // the boat heels slightly against it — the run never feels dead straight
+    const driftPhase = Math.sin(this.world.travel * 0.0025);
+    const driftRoll = driftPhase * CONFIG.DRIFT_ROLL;
+    const driftX = Math.sin(this.world.travel * 0.0018) * CONFIG.DRIFT_AMPLITUDE;
+
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt * 1.4);
-      this.camera.position.x = (Math.random() - 0.5) * this.shake * 0.5;
+      this.camera.position.x = driftX + (Math.random() - 0.5) * this.shake * 0.5;
       this.camera.position.y = 4.6 + (Math.random() - 0.5) * this.shake * 0.5;
     } else {
-      this.camera.position.x = 0;
+      this.camera.position.x = driftX;
       this.camera.position.y = 4.6;
     }
+    this.camera.rotation.z = driftRoll;
+    this.boat.rotation.y = -driftRoll * 0.4; // gentle heel into the drift
 
     this.renderer.render(this.scene, this.camera);
   }

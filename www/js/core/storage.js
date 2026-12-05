@@ -19,16 +19,20 @@ export async function initStorage() {
 
 export { platform as storagePlatform }; // dev/diagnostic visibility
 
-const DEFAULT_PROFILE = {
+export const DEFAULT_PROFILE = {
   name: '',
   bestScore: 0,
-  bank: 0,            // coins stored across runs (for future shop + revive)
+  bank: 0,            // coins stored across runs (shop + revive)
   runs: 0,
   totalCoins: 0,
   streak: 0,          // consecutive days played
   lastDay: '',        // date string of the last played day
   missions: [],       // 3 active mission ids
   achievements: [],   // unlocked achievement ids
+  upgrades: { magnet: 0, hearts: 0, trail: 0 },  // shop levels
+  totalDistance: 0,   // lifetime meters
+  bestStreakRun: 0,   // best daily-streak value reached
+  ghostRun: null,     // lane log of the best run: [{t, lane}...]
   settings: {
     music: 70,
     sfx: 90,
@@ -102,6 +106,14 @@ export async function loadProfile() {
     lastDay: typeof data.lastDay === 'string' ? data.lastDay : '',
     missions: Array.isArray(data.missions) ? data.missions : [],
     achievements: Array.isArray(data.achievements) ? data.achievements : [],
+    upgrades: {
+      magnet: Number.isFinite(data.upgrades?.magnet) ? data.upgrades.magnet : 0,
+      hearts: Number.isFinite(data.upgrades?.hearts) ? data.upgrades.hearts : 0,
+      trail: Number.isFinite(data.upgrades?.trail) ? data.upgrades.trail : 0,
+    },
+    totalDistance: Number.isFinite(data.totalDistance) ? data.totalDistance : 0,
+    bestStreakRun: Number.isFinite(data.bestStreakRun) ? data.bestStreakRun : 0,
+    ghostRun: Array.isArray(data.ghostRun) ? data.ghostRun : null,
   };
 }
 

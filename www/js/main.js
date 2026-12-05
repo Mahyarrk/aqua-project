@@ -4,12 +4,14 @@
    UI → Game → Input. Resize handling, clock chip, persistence.
    ============================================================ */
 
-import { initStorage, loadProfile, saveProfile, wipeProfile, setCache, saveNow } from './core/storage.js';
+import { initStorage, loadProfile, saveProfile, wipeProfile, setCache, saveNow, flushSoon, DEFAULT_PROFILE } from './core/storage.js';
 import { initHaptics, setHapticsEnabled } from './core/haptics.js';
 import { Audio } from './core/audio.js';
 import { UI } from './ui/ui.js';
 import { Game } from './game/game.js';
 import { Input } from './game/input.js';
+import { CONFIG } from './core/config.js';
+import { hapticLight } from './core/haptics.js';
 
 async function boot() {
   await initStorage();
@@ -18,11 +20,7 @@ async function boot() {
   // load or create the single profile
   let profile = await loadProfile();
   if (!profile) {
-    profile = {
-      name: '', bestScore: 0, bank: 0, runs: 0, totalCoins: 0,
-      streak: 0, lastDay: '', missions: [], achievements: [],
-      settings: { music: 70, sfx: 90, haptics: true, quality: 'med', daynight: 'auto', sensitivity: 5, showFps: false },
-    };
+    profile = JSON.parse(JSON.stringify(DEFAULT_PROFILE));
     await saveProfile(profile);
   }
   setCache(profile);
@@ -38,6 +36,19 @@ async function boot() {
     quit: () => game.quitToMenu(),
     revive: () => game.revive(),
     shareRun: () => ui.captureShare(game),
+    buy: (id) => {
+      const item = CONFIG.SHOP.find(s => s.id === id);
+      const lvl = profile.upgrades[id] || 0;
+      if (!item || lvl >= item.costs.length) return;
+      const cost = item.costs[lvl];
+      if (profile.bank < cost) { ui.toast('Not enough coins'); return; }
+      profile.bank -= cost;
+      profile.upgrades[id] = lvl + 1;
+      flushSoon();
+      Audio.sfx('newbest');
+      hapticLight();
+      ui.renderShop();
+    },
     applySettings: (s) => {
       if (s.haptics !== undefined) setHapticsEnabled(s.haptics);
       if (s.sensitivity !== undefined) input.setSensitivity(s.sensitivity);

@@ -376,7 +376,60 @@ class AudioEngine {
       case 'swipe': this._swipe(t); break;
       case 'env': this._envFlourish(t); break;
       case 'newbest': this._newbest(t); break;
+      case 'magnet': this._magnet(t); break;
+      case 'shieldup': this._shieldUp(t); break;
+      case 'boostup': this._boostUp(t); break;
     }
+  }
+
+  // magnet: quick two-step magnetic pull-up
+  _magnet(t) {
+    [0, 0.08].forEach((dt, i) => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'square';
+      o.frequency.setValueAtTime(300 + i * 220, t + dt);
+      o.frequency.exponentialRampToValueAtTime(700 + i * 250, t + dt + 0.09);
+      g.gain.setValueAtTime(0.001, t + dt);
+      g.gain.linearRampToValueAtTime(0.09, t + dt + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dt + 0.16);
+      o.connect(g); g.connect(this.sfxBus);
+      o.start(t + dt); o.stop(t + dt + 0.2);
+    });
+  }
+
+  // shield: soft major-third chime with a shimmer overtone
+  _shieldUp(t) {
+    [[72, 0], [76, 0.07], [79, 0.14]].forEach(([m, dt]) => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'sine';
+      o.frequency.value = NOTE(m);
+      g.gain.setValueAtTime(0, t + dt);
+      g.gain.linearRampToValueAtTime(0.11, t + dt + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dt + 0.5);
+      o.connect(g); g.connect(this.sfxBus);
+      o.start(t + dt); o.stop(t + dt + 0.55);
+    });
+    this._noiseBurst(t, 0.3, 6000, 0.03);
+  }
+
+  // boost: rising noise whoosh with a low engine-rev blip
+  _boostUp(t) {
+    this._noiseBurst(t, 0.45, 500, 0.16, true);
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(70, t);
+    o.frequency.exponentialRampToValueAtTime(240, t + 0.4);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.12, t + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 900;
+    o.connect(f); f.connect(g); g.connect(this.sfxBus);
+    o.start(t); o.stop(t + 0.5);
   }
 
   _coin(t) {
