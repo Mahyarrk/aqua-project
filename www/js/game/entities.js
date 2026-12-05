@@ -46,7 +46,7 @@ export function createBoat() {
   const boat = new THREE.Group();
 
   // hull: long ocean-liner hull (Titanic style) - slim, deep, dark navy
-  const hullGeo = new THREE.SphereGeometry(1, 28, 20);
+  const hullGeo = new THREE.SphereGeometry(1, 44, 30);
   hullGeo.scale(0.74, 0.72, 1.55);
   const pos = hullGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -208,7 +208,7 @@ export function createCoin() {
   const tex = coinFace();
   const face = new THREE.MeshToonMaterial({ map: tex, emissive: 0x664400, emissiveIntensity: 0.4 });
   const side_ = toonMat(0xc77f22);
-  const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.1, 24), [side_, side_, face, face, side_, side_]);
+  const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.1, 36), [side_, side_, face, face, side_, side_]);
   const g = new THREE.Group();
   coin.rotation.x = Math.PI / 2;
   g.add(coin);
@@ -226,7 +226,7 @@ export function createCoin() {
    buoy : tall, must switch lanes
    ============================================================ */
 export function createRock() {
-  const geo = new THREE.IcosahedronGeometry(0.72, 1);
+  const geo = new THREE.IcosahedronGeometry(0.72, 2);
   const pos = geo.attributes.position;
   const rng = () => Math.random();
   const squash = 0.5 + rng() * 0.25;
@@ -277,7 +277,7 @@ export function createLog() {
 
 export function createBuoy() {
   const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), toonMat(0xff7d5c));
+  const base = new THREE.Mesh(new THREE.SphereGeometry(0.55, 24, 18), toonMat(0xff7d5c));
   base.scale.y = 0.75;
   g.add(base);
   const band = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.08, 8, 20), toonMat(0xffffff));
@@ -317,7 +317,7 @@ export function createBuoy() {
 export function createFish() {
   const g = new THREE.Group();
   const tint = [0xff8fa8, 0x7cd4ff, 0xffd166][Math.floor(Math.random() * 3)];
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), toonMat(tint));
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 18), toonMat(tint));
   body.scale.set(0.65, 0.8, 1.15);
   g.add(body);
   const tail = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.5, 4), toonMat(tint));
@@ -339,7 +339,7 @@ export function createFish() {
 
 export function createBird() {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), toonMat(0xf7f2e7));
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 18), toonMat(0xf7f2e7));
   body.scale.set(1, 0.85, 1.25);
   g.add(body);
   const beak = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.35, 8), toonMat(0xff9f43));
