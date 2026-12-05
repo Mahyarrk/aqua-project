@@ -45,10 +45,11 @@ export const CONFIG = {
   ENV_ZONE_LEN: 600.0,         // meters per environment zone (grows a bit each lap)
 
   // Quality presets (Low targets Android 9 midrangers at 60fps)
+  // waterSegs: water plane subdivision — >24 enables live wave displacement
   QUALITY: {
-    low:  { pixelRatio: 1.0, waterSegs: 24, fogNear: 30, fireflies: 0,  particles: 0.4, shadowMap: false, birds: 2, sceneryStep: 22, antialias: false },
-    med:  { pixelRatio: 1.5, waterSegs: 44, fogNear: 38, fireflies: 60, particles: 1.0, shadowMap: false, birds: 4, sceneryStep: 12, antialias: true  },
-    high: { pixelRatio: 2.0, waterSegs: 72, fogNear: 60, fireflies: 140, particles: 1.6, shadowMap: true,  birds: 6, sceneryStep: 11, antialias: true  },
+    low:  { pixelRatio: 1.0, waterSegs: 24, fogNear: 30, fireflies: 0,  particles: 0.4, shadowMap: false, birds: 2, sceneryStep: 14, antialias: false },
+    med:  { pixelRatio: 1.5, waterSegs: 52, fogNear: 38, fireflies: 60, particles: 1.0, shadowMap: false, birds: 4, sceneryStep: 9,  antialias: true  },
+    high: { pixelRatio: 2.0, waterSegs: 72, fogNear: 60, fireflies: 140, particles: 1.6, shadowMap: true,  birds: 6, sceneryStep: 7,  antialias: true  },
   },
 
   // Swipe detection

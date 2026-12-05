@@ -135,8 +135,10 @@ export class World {
   buildWater() {
     const normalMap = waterNormal();
     const W = 90, L = 300;
-    const geo = new THREE.PlaneGeometry(W, L, 1, 1);
+    const segs = this.Q.waterSegs;
+    const geo = new THREE.PlaneGeometry(W, L, segs, segs * 3);
     geo.rotateX(-Math.PI / 2);
+    this.waterGeo = geo;
 
     this.waterMat = new THREE.MeshPhongMaterial({
       color: CONFIG.ENVIRONMENTS[0].water,
@@ -151,6 +153,29 @@ export class World {
     this.water = new THREE.Mesh(geo, this.waterMat);
     this.water.position.set(0, 0, -L / 2 + 30);
     this.scene.add(this.water);
+  }
+
+  // live wave displacement on the water mesh (med/high only — low stays flat)
+  _updateWaterWaves(dt) {
+    if (this.Q.waterSegs <= 24) return;
+    const pos = this.waterGeo.attributes.position;
+    const t = performance.now() * 0.001;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i); // local z = world y after rotation
+      pos.setY(i,
+        Math.sin(x * 0.14 + t * 1.6) * 0.22 +
+        Math.sin(z * 0.09 - t * 1.1) * 0.17 +
+        Math.sin((x + z) * 0.06 + t * 0.7) * 0.12
+      );
+    }
+    pos.needsUpdate = true;
+    // recompute normals so light glints off the swells (high: every frame, med: every 2nd)
+    if (this.Q.waterSegs >= 72) this.waterGeo.computeVertexNormals();
+    else if (this.Q.waterSegs > 24) {
+      this._waveFrame = (this._waveFrame || 0) + 1;
+      if (this._waveFrame % 2 === 0) this.waterGeo.computeVertexNormals();
+    }
   }
 
   buildBanks() {
@@ -174,11 +199,24 @@ export class World {
 
   makePeak(h, r, mat) {
     const g = new THREE.Group();
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), mat);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 14, 3), mat);
+    // irregular silhouette: jitter each ring so peaks look carved, not extruded
+    const p = cone.geometry.attributes.position;
+    const seedA = Math.random() * 10, seedB = Math.random() * 10;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      if (Math.abs(y - h / 2) < 0.01) continue; // keep the apex sharp
+      const a = Math.atan2(z, x);
+      const k = 1 + Math.sin(a * 3 + seedA) * 0.14 + Math.sin(a * 5 + seedB) * 0.09;
+      p.setX(i, x * k);
+      p.setZ(i, z * k);
+      p.setY(i, y + Math.sin(a * 4 + seedB) * h * 0.03);
+    }
+    cone.geometry.computeVertexNormals();
     cone.position.y = h / 2 - 0.5;
     cone.rotation.y = Math.random() * Math.PI;
     g.add(cone);
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.38, h * 0.32, 5), this.snowMat);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.38, h * 0.32, 14), this.snowMat);
     cap.position.y = h * 0.86 - 0.5;
     cap.rotation.y = cone.rotation.y;
     g.add(cap);
@@ -216,7 +254,7 @@ export class World {
     const g = new THREE.Group();
     const trunkH = 1.2 + Math.random() * 1.4;
     const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.14, 0.2, trunkH, 8),
+      new THREE.CylinderGeometry(0.14, 0.2, trunkH, 16),
       this.toonMat(0x9a6238)
     );
     trunk.position.y = trunkH / 2;
@@ -224,7 +262,7 @@ export class World {
     const blobs = 2 + Math.floor(Math.random() * 2);
     for (let i = 0; i < blobs; i++) {
       const r = 0.55 + Math.random() * 0.5;
-      const blob = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), this.toonMat(0x22c23c));
+      const blob = new THREE.Mesh(new THREE.SphereGeometry(r, 22, 18), this.toonMat(0x22c23c));
       blob.position.set(
         (Math.random() - 0.5) * 0.6,
         trunkH + r * 0.55 + i * 0.5,
@@ -232,6 +270,8 @@ export class World {
       );
       g.add(blob);
     }
+    const s = 0.85 + Math.random() * 0.45; // organic size variance
+    g.scale.setScalar(s);
     return g;
   }
 
@@ -239,7 +279,7 @@ export class World {
     const g = new THREE.Group();
     const trunkH = 0.7 + Math.random() * 0.6;
     const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.09, 0.13, trunkH, 7),
+      new THREE.CylinderGeometry(0.09, 0.13, trunkH, 14),
       this.toonMat(0x7a4a28)
     );
     trunk.position.y = trunkH / 2;
@@ -247,10 +287,12 @@ export class World {
     for (let i = 0; i < 3; i++) {
       const r = 0.75 - i * 0.2;
       const h = 0.8 + Math.random() * 0.3;
-      const tier = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), this.toonMat(0x0c9c30));
+      const tier = new THREE.Mesh(new THREE.ConeGeometry(r, h, 18), this.toonMat(0x0c9c30));
       tier.position.y = trunkH + i * 0.55 + h * 0.4;
       g.add(tier);
     }
+    const s = 0.85 + Math.random() * 0.45;
+    g.scale.setScalar(s);
     return g;
   }
 
@@ -259,12 +301,12 @@ export class World {
     const n = 2 + Math.floor(Math.random() * 2);
     for (let i = 0; i < n; i++) {
       const r = 0.3 + Math.random() * 0.28;
-      const blob = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), this.toonMat(0x35b04a));
+      const blob = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), this.toonMat(0x35b04a));
       blob.position.set((Math.random() - 0.5) * 0.5, r * 0.7, (Math.random() - 0.5) * 0.5);
       g.add(blob);
     }
     if (Math.random() < 0.3) {
-      const berry = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), this.toonMat(0xff5f7a));
+      const berry = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), this.toonMat(0xff5f7a));
       berry.position.set(0.25, 0.45, 0.1);
       g.add(berry);
     }
@@ -321,7 +363,7 @@ export class World {
 
   makeTurtle() {
     const g = new THREE.Group();
-    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 9), this.toonMat(0x4fae56));
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 16), this.toonMat(0x4fae56));
     shell.scale.y = 0.55;
     shell.position.y = 0.16;
     g.add(shell);
@@ -339,7 +381,7 @@ export class World {
 
   makeBunny() {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), this.toonMat(0xf7f2e7));
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), this.toonMat(0xf7f2e7));
     body.scale.set(1, 0.9, 1.25);
     body.position.y = 0.18;
     g.add(body);
@@ -400,10 +442,10 @@ export class World {
 
   makeWindmill() {
     const g = new THREE.Group();
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.8, 3.2, 8), this.toonMat(0xe8dcc0));
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.8, 3.2, 18), this.toonMat(0xe8dcc0));
     tower.position.y = 1.6;
     g.add(tower);
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.6, 8), this.toonMat(0x8a5a3b));
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.6, 18), this.toonMat(0x8a5a3b));
     cap.position.y = 3.45;
     g.add(cap);
     const blades = new THREE.Group();
@@ -427,7 +469,7 @@ export class World {
     // red/white banded tower
     for (let i = 0; i < 4; i++) {
       const band = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.55 - i * 0.07, 0.62 - i * 0.07, 0.85, 12),
+        new THREE.CylinderGeometry(0.55 - i * 0.07, 0.62 - i * 0.07, 0.85, 20),
         this.toonMat(i % 2 === 0 ? 0xe05555 : 0xf7f5ef)
       );
       band.position.y = 0.42 + i * 0.85;
@@ -455,7 +497,7 @@ export class World {
     const g = new THREE.Group();
     const n = 5 + Math.floor(Math.random() * 3);
     for (let i = 0; i < n; i++) {
-      const frond = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.9 + Math.random() * 0.4, 5), this.toonMat(0x2fae4f));
+      const frond = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.9 + Math.random() * 0.4, 10), this.toonMat(0x2fae4f));
       const a = (i / n) * Math.PI * 2;
       frond.position.set(Math.cos(a) * 0.18, 0.42, Math.sin(a) * 0.18);
       frond.rotation.set(Math.sin(a) * 0.85, 0, -Math.cos(a) * 0.85);
@@ -469,7 +511,7 @@ export class World {
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.35, 8), this.toonMat(0xf7f2e7));
     stem.position.y = 0.17;
     g.add(stem);
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2), this.toonMat(0xe05555));
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 16, 0, Math.PI * 2, 0, Math.PI / 2), this.toonMat(0xe05555));
     cap.position.y = 0.33;
     g.add(cap);
     for (let i = 0; i < 3; i++) {
@@ -486,7 +528,7 @@ export class World {
     const n = 2 + Math.floor(Math.random() * 2);
     for (let i = 0; i < n; i++) {
       const r = 0.22 + Math.random() * 0.3;
-      const st = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), this.toonMat(0x8d99a6));
+      const st = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), this.toonMat(0x8d99a6));
       st.scale.y = 0.7;
       st.position.set((Math.random() - 0.5) * 0.7, r * 0.45, (Math.random() - 0.5) * 0.7);
       st.rotation.y = Math.random() * Math.PI;
@@ -497,9 +539,9 @@ export class World {
 
   makeSnowman() {
     const g = new THREE.Group();
-    const bottom = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), this.toonMat(0xf7fbff));
+    const bottom = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 16), this.toonMat(0xf7fbff));
     bottom.position.y = 0.26;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), this.toonMat(0xf7fbff));
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 16), this.toonMat(0xf7fbff));
     head.position.y = 0.68;
     g.add(bottom, head);
     const nose = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.18, 6), this.toonMat(0xff9f43));
@@ -553,8 +595,8 @@ export class World {
       ferns: [], mushrooms: [], huts: [], windmills: [], lighthouses: [], stones: [], snowmen: [], campfires: [],
     };
     const spawnCounts = {
-      trees: 40, pines: 30, bushes: 36, reeds: 20, lilies: 12, ducks: 8, turtles: 8, bunnies: 10, flowers: 36,
-      ferns: 24, mushrooms: 14, huts: 6, windmills: 3, lighthouses: 2, stones: 16, snowmen: 4, campfires: 6,
+      trees: 60, pines: 44, bushes: 52, reeds: 24, lilies: 14, ducks: 10, turtles: 10, bunnies: 12, flowers: 52,
+      ferns: 34, mushrooms: 20, huts: 7, windmills: 3, lighthouses: 2, stones: 20, snowmen: 5, campfires: 7,
     };
     const makers = {
       trees: () => this.makeTree(),
@@ -912,6 +954,7 @@ export class World {
 
   update(dt, speed, boatX) {
     this.travel += speed * dt;
+    this._updateWaterWaves(dt);
 
     const nm = this.waterMat.normalMap;
     nm.offset.y -= speed * dt * 0.045;
