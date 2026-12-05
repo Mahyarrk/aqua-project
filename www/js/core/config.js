@@ -5,7 +5,7 @@
 export const CONFIG = {
   // River / lanes
   LANES: 5,
-  LANE_WIDTH: 2.4,            // world units between lane centers
+  LANE_WIDTH: 1.6,            // world units between lane centers (fits fixed cam)
   RIVER_HALF: 6.4,             // half-width of visible water
 
   // Boat movement

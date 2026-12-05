@@ -307,4 +307,81 @@ export function distanceMarker(meters) {
   return tex;
 }
 
+/* ---------- toon shading gradient (4-tone, shared) ---------- */
+export function toonGradient() {
+  if (cache.has('gradient')) return cache.get('gradient');
+  const data = new Uint8Array([
+    90, 90, 90, 255,      // shadow
+    150, 150, 150, 255,
+    205, 205, 205, 255,   // mid
+    255, 255, 255, 255,   // lit
+  ]);
+  const tex = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat);
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  cache.set('gradient', tex);
+  return tex;
+}
+
+/* ---------- tiled ground textures (banks, dirt, sand, rock) ---------- */
+function speckleTex(key, base, fills, blades) {
+  if (cache.has(key)) return cache.get(key);
+  const S = 256;
+  const c = makeCanvas(S, S);
+  const x = c.getContext('2d');
+  x.fillStyle = base;
+  x.fillRect(0, 0, S, S);
+  const rng = makeRng(key.length * 7331 + fills.length);
+  for (const [col, n, r] of fills) {
+    x.fillStyle = col;
+    for (let i = 0; i < n; i++) {
+      x.beginPath();
+      x.arc(rng() * S, rng() * S, r * (0.5 + rng()), 0, Math.PI * 2);
+      x.fill();
+    }
+  }
+  if (blades) {
+    // grass blades: short angled strokes
+    x.strokeStyle = blades; x.lineWidth = 1.4;
+    for (let i = 0; i < 260; i++) {
+      const bx = rng() * S, by = rng() * S;
+      x.beginPath();
+      x.moveTo(bx, by);
+      x.lineTo(bx + (rng() - 0.5) * 5, by - 4 - rng() * 5);
+      x.stroke();
+    }
+  }
+  const tex = finish(c, [12, 50]);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  cache.set(key, tex);
+  return tex;
+}
+
+// NEUTRAL GREYSCALE maps: the environment color tints them per biome
+export function grassTexture() {
+  return speckleTex('grass', '#f2f2f2', [
+    ['#c9c9c9', 110, 8], ['#ffffff', 70, 5], ['#b0b0b0', 60, 10],
+  ], 'rgba(120,120,120,0.85)');
+}
+
+export function dirtTexture() {
+  return speckleTex('dirt', '#e8dcd0', [
+    ['#c2ac93', 90, 10], ['#f5ece1', 50, 6], ['#a8927a', 50, 12], ['#efe3d2', 30, 4],
+  ]);
+}
+
+export function sandTexture() {
+  return speckleTex('sand', '#f4f0e6', [
+    ['#d8d2c0', 130, 3], ['#fdfaf1', 80, 3], ['#c8c1a8', 50, 4],
+  ]);
+}
+
+export function rockTexture() {
+  return speckleTex('rock', '#eceff2', [
+    ['#c5cfd7', 80, 10], ['#f8fafb', 60, 6], ['#aebbc5', 55, 13], ['#ffffff', 25, 3],
+  ]);
+}
+
 /* ---------- end textures ---------- */
